@@ -97,6 +97,12 @@ const ensureOneSignalInitialized = async (): Promise<boolean> => {
         serviceWorkerPath: 'OneSignalSDKWorker.js',
         serviceWorkerParam: { scope: '/' },
         notifyButton: { enable: false },
+        welcomeNotification: {
+          disable: false,
+          title: 'P-CON CONSTRUNET',
+          message: 'Notificações push ativadas com sucesso!',
+          url: 'https://www.pconassinantes.site/notifications',
+        },
         promptOptions: {
           slidedown: {
             prompts: [

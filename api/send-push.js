@@ -82,7 +82,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Payload inválido: campo "record" ausente.' });
     }
 
-    const title = String(record.title || 'P-CON Admin');
+    const title = String(record.title || 'P-CON CONSTRUNET');
     const message = String(record.message || 'Nova notificação recebida.');
     const category = String(record.category || 'general');
     const type = String(record.type || 'general');
@@ -100,7 +100,6 @@ export default async function handler(req, res) {
       chrome_web_icon: `${APP_BASE_URL}/pwa-192x192.png`,
       chrome_web_badge: `${APP_BASE_URL}/pwa-192x192.png`,
       firefox_icon: `${APP_BASE_URL}/pwa-192x192.png`,
-      url: targetUrl,
       web_url: targetUrl,
       data: {
         category,
@@ -134,10 +133,14 @@ export default async function handler(req, res) {
     }
 
     // 2. Fallback de resiliência caso 'admin-user' ainda não tenha alias sincronizado no OneSignal
-    const errorsArr = Array.isArray(attempt.data?.errors) ? attempt.data.errors : [];
+    const errorsRaw = attempt.data?.errors;
+    const errorsArr = Array.isArray(errorsRaw) ? errorsRaw : [];
+    const hasInvalidAlias = Boolean(
+      errorsRaw && typeof errorsRaw === 'object' && !Array.isArray(errorsRaw) && errorsRaw.invalid_aliases
+    );
     const noRecipients =
-      attempt.data?.id === '' ||
-      Number(attempt.data?.recipients || 0) === 0 ||
+      !attempt.data?.id ||
+      hasInvalidAlias ||
       errorsArr.some((msg) => /not subscribed|no subscribed/i.test(String(msg)));
 
     let usedFallbackSegment = false;

@@ -55,7 +55,7 @@ serve(async (req) => {
     }
 
     const {
-      title = 'P-CON Admin',
+      title = 'P-CON CONSTRUNET',
       message = 'Nova notificação recebida.',
       category = 'general',
       type = 'general',
@@ -74,7 +74,6 @@ serve(async (req) => {
       chrome_web_icon: `${APP_BASE_URL}/pwa-192x192.png`,
       chrome_web_badge: `${APP_BASE_URL}/pwa-192x192.png`,
       firefox_icon: `${APP_BASE_URL}/pwa-192x192.png`,
-      url: targetUrl,
       web_url: targetUrl,
       data: {
         category,
@@ -112,11 +111,15 @@ serve(async (req) => {
       );
     }
 
-    const errorsArr = Array.isArray(result?.errors) ? result.errors : [];
+    const errorsRaw = result?.errors;
+    const errorsArr = Array.isArray(errorsRaw) ? errorsRaw : [];
+    const hasInvalidAlias = Boolean(
+      errorsRaw && typeof errorsRaw === 'object' && !Array.isArray(errorsRaw) && errorsRaw.invalid_aliases
+    );
     const noRecipients =
-      result?.id === '' ||
-      Number(result?.recipients || 0) === 0 ||
-      errorsArr.some((msg: unknown) => /not subscribed/i.test(String(msg)));
+      !result?.id ||
+      hasInvalidAlias ||
+      errorsArr.some((msg: unknown) => /not subscribed|no subscribed/i.test(String(msg)));
 
     if (noRecipients) {
       const fallback = await callOneSignal({
