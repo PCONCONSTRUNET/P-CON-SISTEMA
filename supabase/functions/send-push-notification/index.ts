@@ -102,17 +102,10 @@ serve(async (req) => {
       );
     }
 
-    const errorsRaw = result?.errors;
-    const errorsArr = Array.isArray(errorsRaw) ? errorsRaw : [];
-    const hasInvalidAlias = Boolean(
-      errorsRaw && typeof errorsRaw === 'object' && !Array.isArray(errorsRaw) && errorsRaw.invalid_aliases
-    );
-    const noRecipients =
-      !result?.id ||
-      hasInvalidAlias ||
-      errorsArr.some((msg: unknown) => /not subscribed|no subscribed/i.test(String(msg)));
+    const notificationCreated =
+      typeof result?.id === 'string' && result.id.trim().length > 0;
 
-    if (noRecipients) {
+    if (!notificationCreated) {
       const fallback = await callOneSignal({
         ...basePayload,
         included_segments: ['Total Subscriptions'],

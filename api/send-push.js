@@ -123,19 +123,12 @@ export default async function handler(req, res) {
       });
     }
 
-    // 2. Fallback de resiliência caso 'admin-user' ainda não tenha alias sincronizado no OneSignal
-    const errorsRaw = attempt.data?.errors;
-    const errorsArr = Array.isArray(errorsRaw) ? errorsRaw : [];
-    const hasInvalidAlias = Boolean(
-      errorsRaw && typeof errorsRaw === 'object' && !Array.isArray(errorsRaw) && errorsRaw.invalid_aliases
-    );
-    const noRecipients =
-      !attempt.data?.id ||
-      hasInvalidAlias ||
-      errorsArr.some((msg) => /not subscribed|no subscribed/i.test(String(msg)));
+    // 2. Só faz fallback para 'Total Subscriptions' se o OneSignal NÃO criou nenhuma notificação (id vazio)
+    const notificationCreated =
+      typeof attempt.data?.id === 'string' && attempt.data.id.trim().length > 0;
 
     let usedFallbackSegment = false;
-    if (noRecipients) {
+    if (!notificationCreated && subscriptionIds.length === 0) {
       const fallbackAttempt = await callOneSignal(restKey, {
         ...basePayload,
         included_segments: ['Total Subscriptions'],
