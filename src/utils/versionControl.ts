@@ -7,6 +7,11 @@ import { APP_VERSION } from "../version";
 
 const VERSION_KEY = "app_version";
 
+const isOneSignalWorker = (reg: ServiceWorkerRegistration): boolean => {
+  const urls = [reg.active?.scriptURL, reg.installing?.scriptURL, reg.waiting?.scriptURL];
+  return urls.some((u) => Boolean(u && u.toLowerCase().includes('onesignal')));
+};
+
 export const initVersionControl = async () => {
   try {
     const savedVersion = localStorage.getItem(VERSION_KEY);
@@ -35,7 +40,7 @@ export const initVersionControl = async () => {
         'pcon_client_auth': localStorage.getItem('pcon_client_auth'),
       };
 
-      // Limpeza completa de cache e service workers
+      // Limpeza completa de cache e service workers (preservando OneSignal)
       if ("caches" in window) {
         try {
           const keys = await caches.keys();
@@ -46,7 +51,11 @@ export const initVersionControl = async () => {
       if ("serviceWorker" in navigator) {
         try {
           const registrations = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(registrations.map(r => r.unregister()));
+          await Promise.all(
+            registrations
+              .filter((r) => !isOneSignalWorker(r))
+              .map((r) => r.unregister())
+          );
         } catch (e) { console.error("Erro SW:", e); }
       }
 
@@ -99,10 +108,12 @@ export const setupErrorProtection = () => {
       if (!lastReload || now - parseInt(lastReload) > 30000) {
         sessionStorage.setItem("last_emergency_reload", now.toString());
         
-        // Limpeza mínima necessária para tentar recuperar
+        // Limpeza mínima necessária para tentar recuperar (preserva Service Worker do OneSignal)
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then(regs => {
-            regs.forEach(r => r.unregister());
+            regs
+              .filter((r) => !isOneSignalWorker(r))
+              .forEach(r => r.unregister());
             window.location.reload();
           });
         } else {

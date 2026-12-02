@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar, { MobileHeader } from './Sidebar';
 import BlueBackground from './BlueBackground';
 import { preloadAllAdminRoutes } from '@/routes/adminRoutes';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -15,6 +16,9 @@ const AdminShellContext = createContext(false);
 
 export const AdminShell = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Inicializa o OneSignal automaticamente para o admin em qualquer tela autenticada
+  usePushNotifications(true);
 
   useEffect(() => {
     const timer = setTimeout(() => {

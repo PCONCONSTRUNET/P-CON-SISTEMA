@@ -1,44 +1,50 @@
 // ================================================================
 // Supabase Edge Function: send-push-notification
 // ================================================================
-// Chamada por Database Webhook quando há INSERT em admin_notifications.
-// Envia push real via OneSignal REST API para o player 'admin-user'.
+// Mantida em sincronia com /api/send-push para envios diretos via OneSignal REST API.
 // ================================================================
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 
-const ONESIGNAL_APP_ID   = Deno.env.get('ONESIGNAL_APP_ID')   ?? '';
-const ONESIGNAL_REST_KEY = Deno.env.get('ONESIGNAL_REST_KEY') ?? '';
+const APP_BASE_URL = 'https://www.pconassinantes.site';
+const ONESIGNAL_APP_ID = Deno.env.get('ONESIGNAL_APP_ID') ?? '';
+const ONESIGNAL_REST_KEY =
+  Deno.env.get('ONESIGNAL_REST_API_KEY') ?? Deno.env.get('ONESIGNAL_REST_KEY') ?? '';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// ── Emoji por categoria ────────────────────────────────────────
 const categoryEmojis: Record<string, string> = {
-  referrals:       '🎁',
-  payments:        '💰',
-  affiliates:      '👥',
-  general:         '🔔',
+  referrals: '🎁',
+  payments: '💰',
+  affiliates: '👥',
+  general: '🔔',
 };
 
-// ── URL de destino por categoria ──────────────────────────────
-const categoryUrls: Record<string, string> = {
-  referrals:       '/referrals',
-  payments:        '/payments',
+const resolveTargetUrl = (category: string, type?: string): string => {
+  if (type === 'test') return `${APP_BASE_URL}/notifications`;
+  if (type && type.startsWith('subscription_')) return `${APP_BASE_URL}/subscriptions`;
+  if (category === 'referrals') return `${APP_BASE_URL}/referrals`;
+  if (category === 'payments') return `${APP_BASE_URL}/payments`;
+  return `${APP_BASE_URL}/notifications`;
 };
 
 serve(async (req) => {
-  // CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
   }
 
   try {
-    const body = await req.json();
+    if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_KEY) {
+      return new Response(
+        JSON.stringify({ error: 'ONESIGNAL_APP_ID ou ONESIGNAL_REST_API_KEY ausente.' }),
+        { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
+      );
+    }
 
-    // O webhook do Supabase envia { type, table, record, old_record }
+    const body = await req.json();
     const record = body?.record;
 
     if (!record) {
@@ -49,61 +55,54 @@ serve(async (req) => {
     }
 
     const {
-      title    = 'P-CON Admin',
-      message  = 'Nova notificação recebida.',
+      title = 'P-CON Admin',
+      message = 'Nova notificação recebida.',
       category = 'general',
+      type = 'general',
     } = record;
 
-    const emoji      = categoryEmojis[category] ?? '🔔';
-    const targetUrl  = categoryUrls[category]   ?? '/notifications';
+    const emoji = categoryEmojis[category] ?? '🔔';
+    const targetUrl = resolveTargetUrl(category, type);
+    const hasEmojiPrefix = /^\p{Extended_Pictographic}/u.test(String(title).trim());
+    const headingText = hasEmojiPrefix ? String(title) : `${emoji} ${title}`;
 
-    // ── Payload OneSignal ────────────────────────────────────
-    const payload = {
+    const basePayload = {
       app_id: ONESIGNAL_APP_ID,
-
-      // Enviar para todos os devices do usuário 'admin-user'
-      include_aliases: {
-        external_id: ['admin-user'],
-      },
       target_channel: 'push',
-
-      // Conteúdo
-      headings: { en: `${emoji} ${title}` },
-      contents: { en: message },
-
-      // Ícone e badge
-      chrome_web_icon:  'https://p-con.vercel.app/pwa-192x192.png',
-      chrome_web_badge: 'https://p-con.vercel.app/pwa-192x192.png',
-      firefox_icon:     'https://p-con.vercel.app/pwa-192x192.png',
-
-      // Click action → abre a rota correta
+      headings: { en: headingText, pt: headingText },
+      contents: { en: String(message), pt: String(message) },
+      chrome_web_icon: `${APP_BASE_URL}/pwa-192x192.png`,
+      chrome_web_badge: `${APP_BASE_URL}/pwa-192x192.png`,
+      firefox_icon: `${APP_BASE_URL}/pwa-192x192.png`,
       url: targetUrl,
       web_url: targetUrl,
-
-      // Metadados extras
       data: {
         category,
+        type,
         notification_id: record.id ?? null,
       },
-
-      // Não substituir notificações anteriores (cada uma é única)
-      collapse_id: `pcon-${record.id ?? Date.now()}`,
-
-      // TTL: 24 horas
+      web_push_topic: `pcon-${record.id ?? Date.now()}`,
+      priority: 10,
       ttl: 86400,
     };
 
-    // ── Chamada à API OneSignal ──────────────────────────────
-    const response = await fetch('https://onesignal.com/api/v1/notifications', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Key ${ONESIGNAL_REST_KEY}`,
-        'Content-Type':  'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    const callOneSignal = async (payload: Record<string, unknown>) => {
+      const response = await fetch('https://api.onesignal.com/notifications', {
+        method: 'POST',
+        headers: {
+          Authorization: `Key ${ONESIGNAL_REST_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      return { response, result };
+    };
 
-    const result = await response.json();
+    let { response, result } = await callOneSignal({
+      ...basePayload,
+      include_aliases: { external_id: ['admin-user'] },
+    });
 
     if (!response.ok) {
       console.error('[send-push] OneSignal API error:', result);
@@ -113,13 +112,26 @@ serve(async (req) => {
       );
     }
 
-    console.log('[send-push] Push enviado com sucesso:', result);
+    const errorsArr = Array.isArray(result?.errors) ? result.errors : [];
+    const noRecipients =
+      result?.id === '' ||
+      Number(result?.recipients || 0) === 0 ||
+      errorsArr.some((msg: unknown) => /not subscribed/i.test(String(msg)));
+
+    if (noRecipients) {
+      const fallback = await callOneSignal({
+        ...basePayload,
+        included_segments: ['Total Subscriptions'],
+      });
+      if (fallback.response.ok) {
+        result = fallback.result;
+      }
+    }
 
     return new Response(
       JSON.stringify({ ok: true, onesignal: result }),
       { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
     );
-
   } catch (err) {
     console.error('[send-push] Erro interno:', err);
     return new Response(

@@ -6,7 +6,7 @@
 import { Bell, BellOff, BellRing, Loader2, Smartphone, Shield, Zap, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { ONESIGNAL_APP_ID, usePushNotifications } from '@/hooks/usePushNotifications';
 import { cn } from '@/lib/utils';
 
 export const PushNotificationSetup = () => {
@@ -16,14 +16,14 @@ export const PushNotificationSetup = () => {
     isSubscribed,
     permission,
     isLoading,
+    userId,
     enablePushNotifications,
     disablePushNotifications,
     sendTestNotification,
-  } = usePushNotifications();
+  } = usePushNotifications(true);
 
   // ── Sem App ID configurado ───────────────────────────────
-  const appId = import.meta.env.VITE_ONESIGNAL_APP_ID;
-  const appIdMissing = !appId || appId === 'SEU_APP_ID_AQUI';
+  const appIdMissing = !ONESIGNAL_APP_ID || ONESIGNAL_APP_ID === 'SEU_APP_ID_AQUI';
   if (appIdMissing) {
     return (
       <div className="glass-card p-4 sm:p-5 border border-amber-500/30 bg-amber-500/5">
@@ -108,8 +108,8 @@ export const PushNotificationSetup = () => {
           </div>
           <p className="text-xs text-muted-foreground">
             {isSubscribed
-              ? 'Alertas ativos — mesmo com o app em segundo plano.'
-              : 'Receba alertas de pagamentos e indicações.'}
+              ? `Alertas ativos — vendas, baixas manuais e cobranças agendadas.${userId ? ` (ID: ${userId.slice(0, 8)}...)` : ''}`
+              : 'Receba alertas de novas vendas, baixas manuais e cobranças de clientes.'}
           </p>
         </div>
       </div>
@@ -167,8 +167,8 @@ export const PushNotificationSetup = () => {
               onClick={sendTestNotification}
               disabled={isLoading}
             >
-              <BellRing className="w-4 h-4" />
-              Testar
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BellRing className="w-4 h-4" />}
+              Testar Push Real
             </Button>
             <Button
               id="push-disable-btn"

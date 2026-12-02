@@ -295,21 +295,33 @@ export async function completeSubscriptionPaymentCycle(
 
         const formattedAmount = `R$ ${Number(params.amount || 0).toFixed(2).replace(".", ",")}`;
 
-        // Cria notificação para o painel admin
+        // Cria notificação para o painel admin apenas se o trigger do banco ainda não criou
         try {
-          await supabase.from("admin_notifications").insert({
-            category: "payments",
-            type: "payment_received",
-            title: `Pagamento confirmado - ${client?.name || "Cliente"}`,
-            message: `${client?.name || "Cliente"} pagou ${formattedAmount} (${paymentMethod}) referente a ${planName}.`,
-            metadata: {
-              payment_id: params.paymentId,
-              subscription_id: subscriptionId,
-              client_id: params.clientId,
-              amount: params.amount,
-              payment_method: paymentMethod,
-            },
-          });
+          const { data: existingNotif } = await supabase
+            .from("admin_notifications")
+            .select("id")
+            .eq("type", "payment_received")
+            .filter("metadata->>payment_id", "eq", params.paymentId)
+            .limit(1)
+            .maybeSingle();
+
+          if (!existingNotif) {
+            await supabase.from("admin_notifications").insert({
+              category: "payments",
+              type: "payment_received",
+              title: subscriptionId
+                ? `Nova Venda — ${client?.name || "Cliente"} 💰`
+                : `Pagamento Confirmado — ${client?.name || "Cliente"} 💰`,
+              message: `${client?.name || "Cliente"} pagou ${formattedAmount} (${paymentMethod}) referente a ${planName}.`,
+              metadata: {
+                payment_id: params.paymentId,
+                subscription_id: subscriptionId,
+                client_id: params.clientId,
+                amount: params.amount,
+                payment_method: paymentMethod,
+              },
+            });
+          }
         } catch (notifErr) {
           console.warn("[subscription-cycle] Admin notification warning:", notifErr);
         }

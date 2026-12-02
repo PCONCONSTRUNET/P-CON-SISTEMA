@@ -36,7 +36,7 @@ const requestNotificationPermission = async (): Promise<boolean> => {
   return false;
 };
 
-const showWebPushNotification = async (title: string, message: string, category: string) => {
+const showWebPushNotification = async (id: string, title: string, message: string, category: string) => {
   const hasPermission = await requestNotificationPermission();
   if (!hasPermission) return;
 
@@ -53,7 +53,7 @@ const showWebPushNotification = async (title: string, message: string, category:
       body: message,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      tag: `admin-notification-${Date.now()}`,
+      tag: `admin-notification-${id}`,
       requireInteraction: false,
       silent: false,
     });
@@ -255,6 +255,7 @@ export const AdminNotificationsProvider = ({ children }: { children: ReactNode }
 
           playNotificationSound();
           void showWebPushNotification(
+            newNotification.id,
             newNotification.title,
             newNotification.message,
             newNotification.category,

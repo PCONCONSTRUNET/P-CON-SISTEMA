@@ -50,7 +50,14 @@ export class GlobalErrorBoundary extends Component<Props, State> {
       if (isChunkError) {
          console.warn("ChunkLoadError Detectado. Matando SW e forcando recarregamento pela rede...");
          if ('serviceWorker' in navigator) {
-             navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
+             navigator.serviceWorker.getRegistrations().then(regs =>
+               regs
+                 .filter((r) => {
+                   const urls = [r.active?.scriptURL, r.installing?.scriptURL, r.waiting?.scriptURL];
+                   return !urls.some((u) => Boolean(u && u.toLowerCase().includes('onesignal')));
+                 })
+                 .forEach(r => r.unregister())
+             );
          }
          window.location.href = window.location.pathname + '?v=' + new Date().getTime();
          return;

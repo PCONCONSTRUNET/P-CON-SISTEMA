@@ -84,6 +84,26 @@ const typeConfig: Record<string, { color: string; bgColor: string; label: string
     bgColor: 'bg-destructive/10 border-destructive/30',
     label: 'Falha',
   },
+  subscription_expires_today: {
+    color: 'text-amber-400',
+    bgColor: 'bg-amber-500/10 border-amber-500/30',
+    label: 'Vence Hoje',
+  },
+  subscription_expires_in_3_days: {
+    color: 'text-sky-400',
+    bgColor: 'bg-sky-500/10 border-sky-500/30',
+    label: 'Vence em 3 Dias',
+  },
+  subscription_expires_in_5_days: {
+    color: 'text-sky-400',
+    bgColor: 'bg-sky-500/10 border-sky-500/30',
+    label: 'Lembrete D-5',
+  },
+  single_payment_due_today: {
+    color: 'text-amber-400',
+    bgColor: 'bg-amber-500/10 border-amber-500/30',
+    label: 'Cobrança Hoje',
+  },
 };
 
 const Notifications = () => {
@@ -137,7 +157,9 @@ const Notifications = () => {
         navigate('/referrals');
         break;
       case 'payments':
-        if (metadata.payment_id) {
+        if (metadata?.subscription_id && notification.type?.startsWith('subscription_')) {
+          navigate('/subscriptions');
+        } else if (metadata?.payment_id || metadata?.subscription_id || metadata?.invoice_id) {
           navigate('/payments');
         }
         break;
