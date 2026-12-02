@@ -284,13 +284,20 @@ export const usePushNotifications = (autoInit = true) => {
         }
 
         if (statusResult.status_code >= 200 && statusResult.status_code < 300 && bodyJson.ok) {
-          const recipients = Number(bodyJson?.onesignal?.recipients || 0);
-          if (recipients > 0) {
-            toast.success('Push real enviado via OneSignal!', {
-              description: `${recipients} dispositivo(s) notificado(s).`,
+          const osData = bodyJson?.onesignal || {};
+          const hasExplicitZeroRecipients =
+            Object.prototype.hasOwnProperty.call(osData, 'recipients') &&
+            Number(osData.recipients) === 0;
+
+          if (osData.id && !hasExplicitZeroRecipients) {
+            toast.success('Push enviado via OneSignal!', {
+              description:
+                typeof osData.recipients === 'number'
+                  ? `${osData.recipients} dispositivo(s) notificado(s).`
+                  : 'Verifique a notificação no seu dispositivo.',
             });
           } else {
-            toast.warning('OneSignal aceitou o pedido, mas com 0 dispositivos ativos.', {
+            toast.warning('OneSignal aceitou o pedido, mas sem dispositivos ativos.', {
               description:
                 'Aguarde alguns segundos ou clique em Desativar e Ativar Notificações novamente.',
             });

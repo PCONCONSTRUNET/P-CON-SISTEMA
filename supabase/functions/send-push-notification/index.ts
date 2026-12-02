@@ -16,13 +16,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const categoryEmojis: Record<string, string> = {
-  referrals: '🎁',
-  payments: '💰',
-  affiliates: '👥',
-  general: '🔔',
-};
-
 const resolveTargetUrl = (category: string, type?: string): string => {
   if (type === 'test') return `${APP_BASE_URL}/notifications`;
   if (type && type.startsWith('subscription_')) return `${APP_BASE_URL}/subscriptions`;
@@ -61,10 +54,8 @@ serve(async (req) => {
       type = 'general',
     } = record;
 
-    const emoji = categoryEmojis[category] ?? '🔔';
     const targetUrl = resolveTargetUrl(category, type);
-    const hasEmojiPrefix = /^\p{Extended_Pictographic}/u.test(String(title).trim());
-    const headingText = hasEmojiPrefix ? String(title) : `${emoji} ${title}`;
+    const headingText = String(title).replace(/^[\s🔔]+/u, '').trim() || 'P-CON CONSTRUNET';
 
     const basePayload = {
       app_id: ONESIGNAL_APP_ID,

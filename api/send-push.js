@@ -3,13 +3,6 @@ import crypto from 'crypto';
 const APP_BASE_URL = 'https://www.pconassinantes.site';
 const ONESIGNAL_API_URL = 'https://api.onesignal.com/notifications';
 
-const categoryEmojis = {
-  referrals: '🎁',
-  payments: '💰',
-  affiliates: '👥',
-  general: '🔔',
-};
-
 function resolveTargetUrl(category, type) {
   if (type === 'test') return `${APP_BASE_URL}/notifications`;
   if (typeof type === 'string' && type.startsWith('subscription_')) {
@@ -82,14 +75,12 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Payload inválido: campo "record" ausente.' });
     }
 
-    const title = String(record.title || 'P-CON CONSTRUNET');
+    const title = String(record.title || 'P-CON CONSTRUNET').replace(/^[\s🔔]+/u, '').trim() || 'P-CON CONSTRUNET';
     const message = String(record.message || 'Nova notificação recebida.');
     const category = String(record.category || 'general');
     const type = String(record.type || 'general');
-    const emoji = categoryEmojis[category] || '🔔';
     const targetUrl = resolveTargetUrl(category, type);
-    const hasEmojiPrefix = /^\p{Extended_Pictographic}/u.test(title.trim());
-    const headingText = hasEmojiPrefix ? title : `${emoji} ${title}`;
+    const headingText = title;
 
     const basePayload = {
       app_id: appId,
