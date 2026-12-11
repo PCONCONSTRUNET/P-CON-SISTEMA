@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Search, Filter, MoreHorizontal, Trash2, Calendar, AlertTriangle, Plus, Pencil, CreditCard, Loader2, Receipt, QrCode, FileText, CheckCircle, Link } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Search, Filter, MoreHorizontal, Trash2, Calendar, AlertTriangle, Plus, Pencil, CreditCard, Loader2, Receipt, QrCode, FileText, CheckCircle, Link, X } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import WhatsAppSendModal, { WhatsAppSendParams } from '@/components/WhatsAppSendModal';
 
@@ -39,12 +39,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
 import { useGlobalData, Subscription } from '@/contexts/GlobalDataContext';
 import ClientSearchSelect from '@/components/ClientSearchSelect';
 
 import { supabase } from '@/integrations/supabase/client';
 import { differenceInCalendarDays, isPast, isToday, format, addDays } from 'date-fns';
-import { formatBrazilDate, formatDateForInput, inputDateToISO, normalizeInputDate, toBrazilTime } from '@/utils/dateUtils';
+import { formatBrazilDate, formatDateForInput, inputDateToISO, normalizeInputDate, parseDate, toBrazilTime } from '@/utils/dateUtils';
 import { toast } from 'sonner';
 import { useWhatsAppReminder } from '@/hooks/useWhatsAppReminder';
 import { useSubscriptionReminder } from '@/hooks/useSubscriptionReminder';
@@ -95,10 +96,93 @@ const Subscriptions = () => {
   const { sendReminder, sendingReminderId } = useWhatsAppReminder();
   const { sendReminderIfNeeded } = useSubscriptionReminder();
 
-  const filteredSubscriptions = subscriptions.filter(sub =>
-    (sub.clients?.name || '').toLowerCase().includes(search.toLowerCase()) ||
-    sub.plan_name.toLowerCase().includes(search.toLowerCase())
+  const [dateFilterPreset, setDateFilterPreset] = useState<'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const todayYmd = formatBrazilDate(new Date(), 'yyyy-MM-dd');
+  const next7Ymd = formatBrazilDate(addDays(new Date(), 7), 'yyyy-MM-dd');
+  const thisMonthYm = todayYmd.slice(0, 7);
+  const nextMonthDate = new Date();
+  nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
+  const nextMonthYm = formatBrazilDate(nextMonthDate, 'yyyy-MM');
+
+  const normalizeText = (value?: string | null) =>
+    (value || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '')
+      .trim();
+
+  const getDueYmd = (value?: string | null) => {
+    if (!value || Number.isNaN(parseDate(value).getTime())) return '';
+    const ymd = formatBrazilDate(value, 'yyyy-MM-dd');
+    return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : '';
+  };
+
+  const statusFilterLabels: Record<string, string> = {
+    active: 'Ativas',
+    pending: 'Pendentes',
+    cancelled: 'Canceladas',
+    inactive: 'Inativas',
+  };
+
+  const subscriptionStatusOptions = useMemo(
+    () => Array.from(new Set(subscriptions.map((s) => s.status).filter(Boolean))),
+    [subscriptions],
   );
+
+  const filteredSubscriptions = subscriptions.filter(sub => {
+    const term = normalizeText(search);
+    const termDigits = term.replace(/\D/g, '');
+    const matchesSearch =
+      !term ||
+      [
+        sub.clients?.name,
+        sub.plan_name,
+        sub.clients?.email,
+        sub.clients?.phone,
+        sub.clients?.document,
+      ].some((field) => normalizeText(field).includes(term)) ||
+      (termDigits.length >= 3 &&
+        [sub.clients?.phone, sub.clients?.document].some((field) =>
+          (field || '').replace(/\D/g, '').includes(termDigits),
+        ));
+    if (!matchesSearch) return false;
+
+    if (statusFilter !== 'all' && sub.status !== statusFilter) return false;
+
+    if (dateFilterPreset !== 'all') {
+      const dueYmd = getDueYmd(sub.next_payment);
+      if (!dueYmd) return false;
+
+      if (dateFilterPreset === 'overdue' && !(dueYmd < todayYmd)) return false;
+      if (dateFilterPreset === 'today' && dueYmd !== todayYmd) return false;
+      if (dateFilterPreset === 'next7' && !(dueYmd >= todayYmd && dueYmd <= next7Ymd)) return false;
+      if (dateFilterPreset === 'this_month' && !dueYmd.startsWith(thisMonthYm)) return false;
+      if (dateFilterPreset === 'next_month' && !dueYmd.startsWith(nextMonthYm)) return false;
+      if (dateFilterPreset === 'custom') {
+        if (dateFrom && dueYmd < dateFrom) return false;
+        if (dateTo && dueYmd > dateTo) return false;
+      }
+    }
+
+    return true;
+  });
+
+  const activeFiltersCount =
+    (search.trim() ? 1 : 0) +
+    (dateFilterPreset !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0);
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setDateFilterPreset('all');
+    setDateFrom('');
+    setDateTo('');
+    setStatusFilter('all');
+  };
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -705,11 +789,61 @@ const Subscriptions = () => {
           />
         </div>
         
-        <div className="flex gap-2 sm:gap-3">
-          <Button variant="outline" size="sm" className="h-10 sm:h-11 gap-2 border-border/50 bg-secondary/50 flex-1 sm:flex-none">
-            <Filter className="w-4 h-4" />
-            <span className="hidden sm:inline">Filtros</span>
-          </Button>
+        <div className="flex flex-wrap gap-2 sm:gap-3">
+          <Select
+            value={dateFilterPreset}
+            onValueChange={(val: 'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom') => {
+              setDateFilterPreset(val);
+              if (val !== 'custom') {
+                setDateFrom('');
+                setDateTo('');
+              }
+            }}
+          >
+            <SelectTrigger className="h-10 sm:h-11 w-[175px] bg-secondary/50 border-border/50">
+              <Calendar className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Data de vencimento" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as datas</SelectItem>
+              <SelectItem value="overdue">Em atraso</SelectItem>
+              <SelectItem value="today">Vence hoje</SelectItem>
+              <SelectItem value="next7">Próximos 7 dias</SelectItem>
+              <SelectItem value="this_month">Este mês</SelectItem>
+              <SelectItem value="next_month">Próximo mês</SelectItem>
+              <SelectItem value="custom">Período personalizado</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-10 sm:h-11 w-[160px] bg-secondary/50 border-border/50">
+              <Filter className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os status</SelectItem>
+              {subscriptionStatusOptions.map((status) => (
+                <SelectItem key={status} value={status}>
+                  {statusFilterLabels[status] ?? status}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {activeFiltersCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 sm:h-11 gap-2 border-border/50 bg-secondary/50"
+              onClick={clearAllFilters}
+            >
+              <X className="w-4 h-4" />
+              <span className="hidden sm:inline">Limpar filtros</span>
+              <Badge className="h-5 px-1.5 text-[10px] bg-primary text-primary-foreground">
+                {activeFiltersCount}
+              </Badge>
+            </Button>
+          )}
           
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -952,6 +1086,40 @@ const Subscriptions = () => {
           </Dialog>
         </div>
       </div>
+
+      {dateFilterPreset === 'custom' && (
+        <div className="flex flex-wrap items-end gap-3 mb-4 p-3 rounded-lg bg-secondary/30 border border-border/40">
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Vencimento de</label>
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-9 w-40 bg-secondary/50 border-border/50"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Até</label>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-9 w-40 bg-secondary/50 border-border/50"
+            />
+          </div>
+          <Button variant="ghost" size="sm" className="h-9 gap-1.5 text-xs" onClick={clearAllFilters}>
+            <X className="w-3.5 h-3.5" />
+            Limpar
+          </Button>
+        </div>
+      )}
+
+      {activeFiltersCount > 0 && (
+        <p className="text-xs text-muted-foreground mb-4">
+          Exibindo <span className="font-semibold text-foreground">{filteredSubscriptions.length}</span> de{' '}
+          <span className="font-semibold text-foreground">{subscriptions.length}</span> assinaturas
+        </p>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-4 sm:mb-6">

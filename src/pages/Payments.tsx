@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Search, MoreHorizontal, CreditCard, CheckCircle, XCircle, Clock, Trash2, Download, Eye, FileText, Loader2, Check, MessageCircle, Pencil, Wallet, Link2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Search, MoreHorizontal, CreditCard, CheckCircle, XCircle, Clock, Trash2, Download, Eye, FileText, Loader2, Check, MessageCircle, Pencil, Wallet, Link2, Filter, Calendar, X } from 'lucide-react';
 import WhatsAppSendModal, { WhatsAppSendParams } from '@/components/WhatsAppSendModal';
 import GenerateOpenPaymentLinkDialog, { OpenPaymentLinkTarget } from '@/components/GenerateOpenPaymentLinkDialog';
 import DashboardLayout from '@/components/DashboardLayout';
@@ -37,13 +37,20 @@ import {
   formatTimeForInput,
   inputDateToISO,
   localDateTimeToISO,
+  parseDate,
 } from '@/utils/dateUtils';
+import { addDays } from 'date-fns';
 import { toast } from 'sonner';
 import { exportToCSV, formatCurrencyForExport, formatDateForExport } from '@/utils/exportUtils';
 import { useWhatsAppReminder } from '@/hooks/useWhatsAppReminder';
 
 const Payments = () => {
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [methodFilter, setMethodFilter] = useState('all');
+  const [dateFilterPreset, setDateFilterPreset] = useState<'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom'>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
@@ -175,35 +182,122 @@ const Payments = () => {
     }
   };
 
+  const normalizeText = (value?: string | null) =>
+    (value || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '')
+      .trim();
+
+  const getPaymentDisplayStatus = (payment: Payment): string => {
+    if (payment.status !== 'pending') return payment.status;
+    let dueDate: Date;
+    if (payment.due_date) {
+      dueDate = new Date(payment.due_date);
+    } else {
+      dueDate = new Date(payment.created_at);
+      dueDate.setDate(dueDate.getDate() + 7);
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return dueDate < today ? 'overdue' : payment.status;
+  };
+
+  const getPaymentFilterYmd = (payment: Payment) => {
+    const raw = payment.due_date || payment.created_at;
+    if (!raw || Number.isNaN(parseDate(raw).getTime())) return '';
+    const ymd = formatDateForInput(raw);
+    return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : '';
+  };
+
+  const todayYmd = formatDateForInput(new Date());
+  const next7Ymd = formatDateForInput(addDays(new Date(), 7));
+  const thisMonthYm = todayYmd.slice(0, 7);
+  const nextMonthDate = new Date();
+  nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
+  const nextMonthYm = formatDateForInput(nextMonthDate).slice(0, 7);
+
+  const paymentMethodOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(payments.map((p) => p.payment_method).filter((m): m is string => Boolean(m))),
+      ),
+    [payments],
+  );
+
   const filteredPayments = payments.filter(payment => {
-    const term = search.toLowerCase().trim();
-    if (!term) return true;
-    const cleanDigits = term.replace(/\D/g, '');
+    const term = normalizeText(search);
+    if (term) {
+      const cleanDigits = term.replace(/\D/g, '');
 
-    const clientName = (payment.subscriptions?.clients?.name || payment.clients?.name || payment.clientName || '').toLowerCase();
-    const description = (payment.description || '').toLowerCase();
-    const clientEmail = (payment.subscriptions?.clients?.email || payment.clients?.email || '').toLowerCase();
-    const rawDoc = (payment.subscriptions?.clients?.document || payment.clients?.document || '');
-    const cleanDoc = rawDoc.replace(/\D/g, '');
-    const rawPhone = (payment.subscriptions?.clients?.phone || payment.clients?.phone || '');
-    const cleanPhone = rawPhone.replace(/\D/g, '');
+      const clientName = normalizeText(
+        payment.subscriptions?.clients?.name || payment.clients?.name || payment.clientName || '',
+      );
+      const description = normalizeText(payment.description || '');
+      const planName = normalizeText(payment.subscriptions?.plan_name || '');
+      const clientEmail = normalizeText(
+        payment.subscriptions?.clients?.email || payment.clients?.email || '',
+      );
+      const rawDoc = payment.subscriptions?.clients?.document || payment.clients?.document || '';
+      const cleanDoc = rawDoc.replace(/\D/g, '');
+      const rawPhone = payment.subscriptions?.clients?.phone || payment.clients?.phone || '';
+      const cleanPhone = rawPhone.replace(/\D/g, '');
 
-    return (
-      clientName.includes(term) ||
-      description.includes(term) ||
-      clientEmail.includes(term) ||
-      rawDoc.toLowerCase().includes(term) ||
-      (cleanDigits.length >= 3 && cleanDoc.includes(cleanDigits)) ||
-      rawPhone.toLowerCase().includes(term) ||
-      (cleanDigits.length >= 3 && cleanPhone.includes(cleanDigits))
-    );
+      const matchesSearch =
+        clientName.includes(term) ||
+        description.includes(term) ||
+        planName.includes(term) ||
+        clientEmail.includes(term) ||
+        rawDoc.toLowerCase().includes(term) ||
+        (cleanDigits.length >= 3 && cleanDoc.includes(cleanDigits)) ||
+        rawPhone.toLowerCase().includes(term) ||
+        (cleanDigits.length >= 3 && cleanPhone.includes(cleanDigits));
+
+      if (!matchesSearch) return false;
+    }
+
+    if (statusFilter !== 'all' && getPaymentDisplayStatus(payment) !== statusFilter) return false;
+
+    if (methodFilter !== 'all' && payment.payment_method !== methodFilter) return false;
+
+    if (dateFilterPreset !== 'all') {
+      const dueYmd = getPaymentFilterYmd(payment);
+      if (!dueYmd) return false;
+
+      if (dateFilterPreset === 'overdue' && !(dueYmd < todayYmd)) return false;
+      if (dateFilterPreset === 'today' && dueYmd !== todayYmd) return false;
+      if (dateFilterPreset === 'next7' && !(dueYmd >= todayYmd && dueYmd <= next7Ymd)) return false;
+      if (dateFilterPreset === 'this_month' && !dueYmd.startsWith(thisMonthYm)) return false;
+      if (dateFilterPreset === 'next_month' && !dueYmd.startsWith(nextMonthYm)) return false;
+      if (dateFilterPreset === 'custom') {
+        if (dateFrom && dueYmd < dateFrom) return false;
+        if (dateTo && dueYmd > dateTo) return false;
+      }
+    }
+
+    return true;
   });
+
+  const activeFiltersCount =
+    (search.trim() ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0) +
+    (methodFilter !== 'all' ? 1 : 0) +
+    (dateFilterPreset !== 'all' ? 1 : 0);
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setMethodFilter('all');
+    setDateFilterPreset('all');
+    setDateFrom('');
+    setDateTo('');
+  };
 
   const [visibleCount, setVisibleCount] = useState(10);
 
   useEffect(() => {
     setVisibleCount(10);
-  }, [search]);
+  }, [search, statusFilter, methodFilter, dateFilterPreset, dateFrom, dateTo]);
 
   const displayedPayments = filteredPayments.slice(0, visibleCount);
 
@@ -433,22 +527,7 @@ const Payments = () => {
       key: 'status',
       header: 'Status',
       render: (item: Payment) => {
-        let displayStatus = item.status;
-        if (displayStatus === 'pending') {
-          let dueDate;
-          if (item.due_date) {
-            dueDate = new Date(item.due_date);
-          } else {
-            const createdDate = new Date(item.created_at);
-            dueDate = new Date(createdDate);
-            dueDate.setDate(dueDate.getDate() + 7);
-          }
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          if (dueDate < today) {
-            displayStatus = 'overdue';
-          }
-        }
+        const displayStatus = getPaymentDisplayStatus(item);
         return <StatusBadge status={displayStatus} />;
       },
     },
@@ -556,12 +635,82 @@ const Payments = () => {
           />
         </div>
         
+        <div className="flex flex-wrap gap-2 sm:gap-3">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-10 sm:h-11 w-[155px] bg-secondary/50 border-border/50">
+              <Filter className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os status</SelectItem>
+              <SelectItem value="paid">Pagos</SelectItem>
+              <SelectItem value="pending">Pendentes</SelectItem>
+              <SelectItem value="overdue">Vencidos</SelectItem>
+              <SelectItem value="failed">Falhas</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={dateFilterPreset}
+            onValueChange={(val: 'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom') => {
+              setDateFilterPreset(val);
+              if (val !== 'custom') {
+                setDateFrom('');
+                setDateTo('');
+              }
+            }}
+          >
+            <SelectTrigger className="h-10 sm:h-11 w-[175px] bg-secondary/50 border-border/50">
+              <Calendar className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Data de vencimento" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as datas</SelectItem>
+              <SelectItem value="overdue">Em atraso</SelectItem>
+              <SelectItem value="today">Vence hoje</SelectItem>
+              <SelectItem value="next7">Próximos 7 dias</SelectItem>
+              <SelectItem value="this_month">Este mês</SelectItem>
+              <SelectItem value="next_month">Próximo mês</SelectItem>
+              <SelectItem value="custom">Período personalizado</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={methodFilter} onValueChange={setMethodFilter}>
+            <SelectTrigger className="h-10 sm:h-11 w-[155px] bg-secondary/50 border-border/50">
+              <Wallet className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Método" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os métodos</SelectItem>
+              {paymentMethodOptions.map((method) => (
+                <SelectItem key={method} value={method}>
+                  {method}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {activeFiltersCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 sm:h-11 gap-2 border-border/50 bg-secondary/50"
+              onClick={clearAllFilters}
+            >
+              <X className="w-4 h-4" />
+              <span className="hidden sm:inline">Limpar filtros</span>
+              <Badge className="h-5 px-1.5 text-[10px] bg-primary text-primary-foreground">
+                {activeFiltersCount}
+              </Badge>
+            </Button>
+          )}
+
         <Button 
           variant="outline" 
           size="sm" 
           className="h-10 sm:h-11 gap-2 border-border/50 bg-secondary/50"
           onClick={() => {
-            const exportData = payments.map(p => ({
+            const exportData = filteredPayments.map(p => ({
               ...p,
               clientName: getPaymentClientName(p),
               formattedAmount: formatCurrencyForExport(Number(p.amount)),
@@ -580,7 +729,42 @@ const Payments = () => {
           <Download className="w-4 h-4" />
           <span className="hidden sm:inline">Exportar</span>
         </Button>
+        </div>
       </div>
+
+      {dateFilterPreset === 'custom' && (
+        <div className="flex flex-wrap items-end gap-3 mb-4 p-3 rounded-lg bg-secondary/30 border border-border/40">
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Vencimento de</label>
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-9 w-40 bg-secondary/50 border-border/50"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Até</label>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-9 w-40 bg-secondary/50 border-border/50"
+            />
+          </div>
+          <Button variant="ghost" size="sm" className="h-9 gap-1.5 text-xs" onClick={clearAllFilters}>
+            <X className="w-3.5 h-3.5" />
+            Limpar
+          </Button>
+        </div>
+      )}
+
+      {activeFiltersCount > 0 && (
+        <p className="text-xs text-muted-foreground mb-4">
+          Exibindo <span className="font-semibold text-foreground">{filteredPayments.length}</span> de{' '}
+          <span className="font-semibold text-foreground">{payments.length}</span> pagamentos
+        </p>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-4 sm:mb-6">
