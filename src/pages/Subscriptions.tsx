@@ -34,7 +34,10 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -96,7 +99,7 @@ const Subscriptions = () => {
   const { sendReminder, sendingReminderId } = useWhatsAppReminder();
   const { sendReminderIfNeeded } = useSubscriptionReminder();
 
-  const [dateFilterPreset, setDateFilterPreset] = useState<'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom'>('all');
+  const [dateFilterPreset, setDateFilterPreset] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -133,43 +136,68 @@ const Subscriptions = () => {
     [subscriptions],
   );
 
-  const filteredSubscriptions = subscriptions.filter(sub => {
-    const term = normalizeText(search);
-    const termDigits = term.replace(/\D/g, '');
-    const matchesSearch =
-      !term ||
-      [
-        sub.clients?.name,
-        sub.plan_name,
-        sub.clients?.email,
-        sub.clients?.phone,
-        sub.clients?.document,
-      ].some((field) => normalizeText(field).includes(term)) ||
-      (termDigits.length >= 3 &&
-        [sub.clients?.phone, sub.clients?.document].some((field) =>
-          (field || '').replace(/\D/g, '').includes(termDigits),
-        ));
-    if (!matchesSearch) return false;
-
-    if (statusFilter !== 'all' && sub.status !== statusFilter) return false;
-
-    if (dateFilterPreset !== 'all') {
-      const dueYmd = getDueYmd(sub.next_payment);
-      if (!dueYmd) return false;
-
-      if (dateFilterPreset === 'overdue' && !(dueYmd < todayYmd)) return false;
-      if (dateFilterPreset === 'today' && dueYmd !== todayYmd) return false;
-      if (dateFilterPreset === 'next7' && !(dueYmd >= todayYmd && dueYmd <= next7Ymd)) return false;
-      if (dateFilterPreset === 'this_month' && !dueYmd.startsWith(thisMonthYm)) return false;
-      if (dateFilterPreset === 'next_month' && !dueYmd.startsWith(nextMonthYm)) return false;
-      if (dateFilterPreset === 'custom') {
-        if (dateFrom && dueYmd < dateFrom) return false;
-        if (dateTo && dueYmd > dateTo) return false;
-      }
+  const dueDayOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const sub of subscriptions) {
+      const ymd = getDueYmd(sub.next_payment);
+      if (!ymd) continue;
+      const day = ymd.slice(8, 10);
+      counts.set(day, (counts.get(day) ?? 0) + 1);
     }
+    return Array.from(counts.entries())
+      .map(([day, count]) => ({ day, count }))
+      .sort((a, b) => Number(a.day) - Number(b.day));
+  }, [subscriptions]);
 
-    return true;
-  });
+  const filteredSubscriptions = subscriptions
+    .filter(sub => {
+      const term = normalizeText(search);
+      const termDigits = term.replace(/\D/g, '');
+      const matchesSearch =
+        !term ||
+        [
+          sub.clients?.name,
+          sub.plan_name,
+          sub.clients?.email,
+          sub.clients?.phone,
+          sub.clients?.document,
+        ].some((field) => normalizeText(field).includes(term)) ||
+        (termDigits.length >= 3 &&
+          [sub.clients?.phone, sub.clients?.document].some((field) =>
+            (field || '').replace(/\D/g, '').includes(termDigits),
+          ));
+      if (!matchesSearch) return false;
+
+      if (statusFilter !== 'all' && sub.status !== statusFilter) return false;
+
+      if (dateFilterPreset !== 'all') {
+        const dueYmd = getDueYmd(sub.next_payment);
+        if (!dueYmd) return false;
+
+        if (dateFilterPreset.startsWith('day:')) {
+          const targetDay = dateFilterPreset.slice(4);
+          if (dueYmd.slice(8, 10) !== targetDay) return false;
+        } else {
+          if (dateFilterPreset === 'overdue' && !(dueYmd < todayYmd)) return false;
+          if (dateFilterPreset === 'today' && dueYmd !== todayYmd) return false;
+          if (dateFilterPreset === 'next7' && !(dueYmd >= todayYmd && dueYmd <= next7Ymd)) return false;
+          if (dateFilterPreset === 'this_month' && !dueYmd.startsWith(thisMonthYm)) return false;
+          if (dateFilterPreset === 'next_month' && !dueYmd.startsWith(nextMonthYm)) return false;
+          if (dateFilterPreset === 'custom') {
+            if (dateFrom && dueYmd < dateFrom) return false;
+            if (dateTo && dueYmd > dateTo) return false;
+          }
+        }
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      const dateA = getDueYmd(a.next_payment) || '9999-12-31';
+      const dateB = getDueYmd(b.next_payment) || '9999-12-31';
+      if (dateA !== dateB) return dateA.localeCompare(dateB);
+      return normalizeText(a.clients?.name).localeCompare(normalizeText(b.clients?.name));
+    });
 
   const activeFiltersCount =
     (search.trim() ? 1 : 0) +
@@ -191,9 +219,16 @@ const Subscriptions = () => {
     }).format(value);
   };
 
-  const totalRevenue = subscriptions
-    .filter(s => s.status === 'active')
-    .reduce((acc, s) => acc + Number(s.value), 0);
+  const revenueSource =
+    statusFilter === 'all'
+      ? filteredSubscriptions.filter((s) => s.status === 'active')
+      : filteredSubscriptions;
+  const displayedRevenue = revenueSource.reduce((acc, s) => acc + Number(s.value), 0);
+  const revenueLabel = dateFilterPreset.startsWith('day:')
+    ? `Receita (Dia ${dateFilterPreset.slice(4)})`
+    : activeFiltersCount > 0
+      ? 'Receita Filtrada'
+      : 'Receita/Mês';
 
   const handleAddSubscription = async () => {
     if (!newSubscription.clientId || !newSubscription.planName || !newSubscription.value || !newSubscription.dueDate) {
@@ -792,7 +827,7 @@ const Subscriptions = () => {
         <div className="flex flex-wrap gap-2 sm:gap-3">
           <Select
             value={dateFilterPreset}
-            onValueChange={(val: 'all' | 'overdue' | 'today' | 'next7' | 'this_month' | 'next_month' | 'custom') => {
+            onValueChange={(val: string) => {
               setDateFilterPreset(val);
               if (val !== 'custom') {
                 setDateFrom('');
@@ -800,18 +835,34 @@ const Subscriptions = () => {
               }
             }}
           >
-            <SelectTrigger className="h-10 sm:h-11 w-[175px] bg-secondary/50 border-border/50">
+            <SelectTrigger className="h-10 sm:h-11 w-[195px] bg-secondary/50 border-border/50">
               <Calendar className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Data de vencimento" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas as datas</SelectItem>
-              <SelectItem value="overdue">Em atraso</SelectItem>
-              <SelectItem value="today">Vence hoje</SelectItem>
-              <SelectItem value="next7">Próximos 7 dias</SelectItem>
-              <SelectItem value="this_month">Este mês</SelectItem>
-              <SelectItem value="next_month">Próximo mês</SelectItem>
-              <SelectItem value="custom">Período personalizado</SelectItem>
+              <SelectGroup>
+                <SelectLabel>Período</SelectLabel>
+                <SelectItem value="all">Todas as datas</SelectItem>
+                <SelectItem value="overdue">Em atraso</SelectItem>
+                <SelectItem value="today">Vence hoje</SelectItem>
+                <SelectItem value="next7">Próximos 7 dias</SelectItem>
+                <SelectItem value="this_month">Este mês</SelectItem>
+                <SelectItem value="next_month">Próximo mês</SelectItem>
+                <SelectItem value="custom">Período personalizado</SelectItem>
+              </SelectGroup>
+              {dueDayOptions.length > 0 && (
+                <>
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectLabel>Dia de vencimento</SelectLabel>
+                    {dueDayOptions.map(({ day, count }) => (
+                      <SelectItem key={day} value={`day:${day}`}>
+                        Dia {day} ({count})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </>
+              )}
             </SelectContent>
           </Select>
 
@@ -1115,29 +1166,35 @@ const Subscriptions = () => {
       )}
 
       {activeFiltersCount > 0 && (
-        <p className="text-xs text-muted-foreground mb-4">
-          Exibindo <span className="font-semibold text-foreground">{filteredSubscriptions.length}</span> de{' '}
-          <span className="font-semibold text-foreground">{subscriptions.length}</span> assinaturas
-        </p>
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <p className="text-xs text-muted-foreground">
+            Exibindo <span className="font-semibold text-foreground">{filteredSubscriptions.length}</span> de{' '}
+            <span className="font-semibold text-foreground">{subscriptions.length}</span> assinaturas
+          </p>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={clearAllFilters}>
+            <X className="w-3 h-3" />
+            Limpar filtros
+          </Button>
+        </div>
       )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 mb-4 sm:mb-6">
         <div className="glass-card p-3 sm:p-4 text-center">
-          <p className="text-xl sm:text-2xl font-bold text-foreground">{subscriptions.length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-foreground">{filteredSubscriptions.length}</p>
           <p className="text-xs sm:text-sm text-muted-foreground">Total</p>
         </div>
         <div className="glass-card p-3 sm:p-4 text-center">
-          <p className="text-xl sm:text-2xl font-bold text-success">{subscriptions.filter(s => s.status === 'active').length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-success">{filteredSubscriptions.filter(s => s.status === 'active').length}</p>
           <p className="text-xs sm:text-sm text-muted-foreground">Ativas</p>
         </div>
         <div className="glass-card p-3 sm:p-4 text-center">
-          <p className="text-xl sm:text-2xl font-bold text-warning">{subscriptions.filter(s => s.status === 'pending').length}</p>
+          <p className="text-xl sm:text-2xl font-bold text-warning">{filteredSubscriptions.filter(s => s.status === 'pending').length}</p>
           <p className="text-xs sm:text-sm text-muted-foreground">Pendentes</p>
         </div>
         <div className="glass-card p-3 sm:p-4 text-center">
-          <p className="text-lg sm:text-xl font-bold text-primary">{formatCurrency(totalRevenue)}</p>
-          <p className="text-xs sm:text-sm text-muted-foreground">Receita/Mês</p>
+          <p className="text-lg sm:text-xl font-bold text-primary">{formatCurrency(displayedRevenue)}</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">{revenueLabel}</p>
         </div>
       </div>
 
