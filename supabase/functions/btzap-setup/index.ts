@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
+import { requireAdminOrInternal } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -12,6 +13,10 @@ const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  // Só admin logado no painel ou chamadas internas (cron / outras funções)
+  const unauthorized = await requireAdminOrInternal(req, corsHeaders);
+  if (unauthorized) return unauthorized;
 
   try {
     const apiToken = Deno.env.get("BTZAP_API_KEY");
@@ -28,7 +33,8 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Get the webhook URL for this project
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const webhookUrl = `${supabaseUrl}/functions/v1/btzap-webhook`;
+    const webhookSecret = Deno.env.get("BTZAP_WEBHOOK_SECRET") || "";
+    const webhookUrl = `${supabaseUrl}/functions/v1/btzap-webhook${webhookSecret ? `?key=${encodeURIComponent(webhookSecret)}` : ""}`;
 
     // Headers for UAZAPI - trying different token header names
     const uazapiHeaders = {
@@ -40,7 +46,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (action === "configure_webhook") {
       // Configure webhook in UAZAPI using GET with query params (UAZAPI pattern)
-      console.log(`Configuring webhook URL: ${webhookUrl}`);
+      console.log("Configuring webhook URL for btzap-webhook");
       
       const webhookParams = new URLSearchParams({
         url: webhookUrl,
@@ -211,13 +217,13 @@ const handler = async (req: Request): Promise<Response> => {
 
     if (action === "debug") {
       // Debug action to verify token is being read correctly
-      const tokenPreview = apiToken ? `${apiToken.substring(0, 8)}...${apiToken.substring(apiToken.length - 4)}` : "NOT SET";
+      // Não expõe mais nenhum pedaço do token
+      const tokenPreview = apiToken ? "configurado" : "NOT SET";
       return new Response(
         JSON.stringify({ 
           success: true,
           action: "debug",
           token_preview: tokenPreview,
-          token_length: apiToken?.length || 0,
           base_url: UAZAPI_BASE_URL,
         }),
         { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }

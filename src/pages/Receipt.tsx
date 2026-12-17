@@ -14,119 +14,13 @@ const Receipt = () => {
   const { data: coupon, isLoading, error } = useQuery({
     queryKey: ['receipt', id],
     queryFn: async () => {
-      // Try to find as a coupon first - cast to bypass TypeScript issues
-      const { data: couponData, error: couponError } = await (supabase
-        .from('client_coupons') as any)
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (couponError) {
-        // Public receipts must not depend on private joins (like clients). Log for debugging.
-        console.error('Receipt coupon query error:', couponError);
+      // Busca restrita no servidor: devolve apenas o comprovante deste ID
+      const { data, error } = await (supabase as any).rpc('public_get_receipt', { p_id: id });
+      if (error) {
+        console.error('Receipt query error:', error);
+        return null;
       }
-
-      if (couponData) {
-        return { type: 'coupon', data: couponData };
-      }
-
-      // Try as referral reward
-      const { data: rewardData, error: rewardError } = await supabase
-        .from('referral_rewards')
-        .select(`
-          *,
-          referral_leads:referral_lead_id (lead_name, lead_email, lead_phone)
-        `)
-        .eq('id', id)
-        .maybeSingle();
-
-      if (rewardError) {
-        console.error('Receipt referral reward query error:', rewardError);
-      }
-
-      if (rewardData) {
-        return { type: 'reward', data: rewardData };
-      }
-
-      // Try as affiliate reward
-      const { data: affiliateRewardData, error: affRewardError } = await supabase
-        .from('affiliate_rewards')
-        .select(`
-          *,
-          affiliate_leads:affiliate_lead_id (lead_name, lead_email, lead_phone)
-        `)
-        .eq('id', id)
-        .maybeSingle();
-
-      if (affRewardError) {
-        console.error('Receipt affiliate reward query error:', affRewardError);
-      }
-
-      if (affiliateRewardData) {
-        return { type: 'affiliate_reward', data: affiliateRewardData };
-      }
-
-      // Try as referral lead - find the associated reward
-      const { data: leadData, error: leadError } = await supabase
-        .from('referral_leads')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (leadError) {
-        console.error('Receipt referral lead query error:', leadError);
-      }
-
-      if (leadData) {
-        // Find associated reward
-        const { data: leadReward } = await supabase
-          .from('referral_rewards')
-          .select(`*`)
-          .eq('referral_lead_id', id)
-          .maybeSingle();
-
-        return { 
-          type: 'lead', 
-          data: { 
-            ...leadData, 
-            reward: leadReward,
-            amount: leadReward?.amount || 0,
-            status: leadReward?.status || 'pending'
-          } 
-        };
-      }
-
-      // Try as affiliate lead - find the associated reward
-      const { data: affLeadData, error: affLeadError } = await supabase
-        .from('affiliate_leads')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (affLeadError) {
-        console.error('Receipt affiliate lead query error:', affLeadError);
-      }
-
-      if (affLeadData) {
-        // Find associated reward
-        const { data: affLeadReward } = await supabase
-          .from('affiliate_rewards')
-          .select(`*`)
-          .eq('affiliate_lead_id', id)
-          .maybeSingle();
-
-        return { 
-          type: 'affiliate_lead', 
-          data: { 
-            ...affLeadData, 
-            reward: affLeadReward,
-            amount: affLeadReward?.amount || 0,
-            status: affLeadReward?.status || 'pending'
-          } 
-        };
-      }
-
-      return null;
+      return (data as { type: string; data: any } | null) || null;
     },
     enabled: !!id,
   });

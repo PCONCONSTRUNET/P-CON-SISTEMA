@@ -29,11 +29,7 @@ export default function PublicPayDispatcher() {
 
     (async () => {
       try {
-        const { data, error } = await (supabase as any)
-          .from('payment_links')
-          .select('*')
-          .eq('token', id)
-          .maybeSingle();
+        const { data, error } = await (supabase as any).rpc('public_get_payment_link', { p_token: id });
 
         if (!cancelled && !error && data) {
           setStandaloneLink(data as PaymentLinkRecord);

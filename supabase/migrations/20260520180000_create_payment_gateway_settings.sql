@@ -36,8 +36,8 @@ INSERT INTO public.payment_gateway_settings (
   is_active
 ) VALUES (
   'efi',
-  'Client_Id_9f56674f99f6ead4692bde21d14643533c141ed8',
-  'Client_Secret_cd76491961078685347f8ccf6c55d9c11813310c',
+  'COLOQUE_NO_PAINEL',
+  'COLOQUE_NO_PAINEL',
   '66214350000169',
   '',
   false

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAdminRequest, isInternalRequest, isRateLimited, clientIp, ALLOWED_ORIGINS, serviceRoleKey } from "../_shared/security.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -7,13 +8,62 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-async function hashPassword(password: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+const toHex = (buf: ArrayBuffer | Uint8Array) =>
+  Array.from(buf instanceof Uint8Array ? buf : new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+const fromHex = (hex: string) => new Uint8Array((hex.match(/.{2}/g) || []).map(h => parseInt(h, 16)));
+
+const PBKDF2_ITERATIONS = 100_000;
+
+// Hash antigo (SHA-256 sem salt) — usado apenas para validar senhas legadas e migrá-las
+async function legacySha256(password: string): Promise<string> {
+  const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
+  return toHex(hashBuffer);
 }
+
+async function pbkdf2(password: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations }, key, 256);
+  return toHex(bits);
+}
+
+// Novo formato: pbkdf2$<iterações>$<salt hex>$<hash hex>
+async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt)}$${hash}`;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyPassword(password: string, stored: string): Promise<{ ok: boolean; needsUpgrade: boolean }> {
+  if (!stored) return { ok: false, needsUpgrade: false };
+  if (stored.startsWith('pbkdf2$')) {
+    const [, iter, saltHex, hashHex] = stored.split('$');
+    const computed = await pbkdf2(password, fromHex(saltHex), Number(iter));
+    return { ok: constantTimeEqual(computed, hashHex), needsUpgrade: false };
+  }
+  const legacy = await legacySha256(password);
+  return { ok: constantTimeEqual(legacy, stored), needsUpgrade: true };
+}
+
+function validPassword(password: string): boolean {
+  return typeof password === 'string' && password.length >= 8 && password.length <= 128;
+}
+
+function safeOrigin(origin?: string): string {
+  if (origin && (ALLOWED_ORIGINS.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
+    return origin;
+  }
+  return ALLOWED_ORIGINS[0];
+}
+
+const json = (payload: unknown, status = 200) =>
+  new Response(JSON.stringify(payload), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 function generateToken(): string {
   const array = new Uint8Array(32);
@@ -23,7 +73,7 @@ function generateToken(): string {
 
 function getSupabase() {
   const url = Deno.env.get('SUPABASE_URL')!;
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const key = serviceRoleKey();
   return createClient(url, key);
 }
 
@@ -42,7 +92,7 @@ serve(async (req) => {
       try { body = await req.json(); } catch { body = {}; }
     }
 
-    console.log('New DB — Client Auth Action:', action);
+    const ip = clientIp(req);
 
     // ── LOGIN ──────────────────────────────────────────────────────────────
     if (action === 'login') {
@@ -52,15 +102,31 @@ serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const passwordHash = await hashPassword(password);
-      const { data: clientUser, error } = await supabase
+      const normalizedEmail = String(email).toLowerCase().trim();
+      if (await isRateLimited(supabase, `login:${ip}`, 20, 15 * 60) ||
+          await isRateLimited(supabase, `login-email:${normalizedEmail}`, 8, 15 * 60)) {
+        return json({ error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' }, 429);
+      }
+
+      const { data: candidate } = await supabase
         .from('client_users')
         .select('*, clients(*)')
-        .eq('email', email.toLowerCase())
-        .eq('password_hash', passwordHash)
+        .eq('email', normalizedEmail)
         .maybeSingle();
 
-      if (error || !clientUser) {
+      const check = candidate
+        ? await verifyPassword(password, candidate.password_hash)
+        : { ok: false, needsUpgrade: false };
+
+      if (candidate && check.ok && check.needsUpgrade) {
+        await supabase.from('client_users')
+          .update({ password_hash: await hashPassword(password) })
+          .eq('id', candidate.id);
+      }
+
+      const clientUser = check.ok ? candidate : null;
+
+      if (!clientUser) {
         return new Response(JSON.stringify({ error: 'Email ou senha incorretos' }),
           { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -120,10 +186,16 @@ serve(async (req) => {
 
     // ── REGISTER (admin) ───────────────────────────────────────────────────
     if (action === 'register') {
+      if (!isInternalRequest(req) && !(await isAdminRequest(req))) {
+        return json({ error: 'Não autorizado' }, 401);
+      }
       const { clientId, email, password } = body;
       if (!clientId || !email || !password) {
         return new Response(JSON.stringify({ error: 'Dados incompletos' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      if (!validPassword(password)) {
+        return json({ error: 'A senha deve ter entre 8 e 128 caracteres' }, 400);
       }
 
       const { data: client, error: clientError } = await supabase.from('clients').select('*').eq('id', clientId).maybeSingle();
@@ -157,6 +229,12 @@ serve(async (req) => {
       if (!name || !email || !password) {
         return new Response(JSON.stringify({ error: 'Nome, email e senha são obrigatórios' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      if (!validPassword(password)) {
+        return json({ error: 'A senha deve ter entre 8 e 128 caracteres' }, 400);
+      }
+      if (await isRateLimited(supabase, `self-register:${ip}`, 5, 60 * 60)) {
+        return json({ error: 'Muitas tentativas. Tente novamente mais tarde.' }, 429);
       }
 
       const { data: existingUser } = await supabase.from('client_users').select('id').eq('email', email.toLowerCase()).maybeSingle();
@@ -201,6 +279,11 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: 'Email é obrigatório' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
+      if (await isRateLimited(supabase, `reset:${ip}`, 5, 60 * 60) ||
+          await isRateLimited(supabase, `reset-email:${String(email).toLowerCase().trim()}`, 3, 60 * 60)) {
+        // Resposta genérica para não revelar nada
+        return json({ success: true });
+      }
 
       // Always return success to prevent email enumeration
       const { data: clientUser } = await supabase
@@ -211,7 +294,6 @@ serve(async (req) => {
 
       if (!clientUser) {
         // Don't reveal that the email doesn't exist
-        console.log('Reset requested for non-existent email:', email);
         return new Response(JSON.stringify({ success: true }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -245,7 +327,8 @@ serve(async (req) => {
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const siteOrigin = origin || 'https://www.pconassinantes.site';
+      // Só aceita domínios do próprio sistema (evita link de redefinição apontando para site do atacante)
+      const siteOrigin = safeOrigin(origin);
       const resetLink = `${siteOrigin}/cliente/nova-senha?token=${resetToken}`;
       const clientName = (clientUser.clients as any)?.name || 'Cliente';
 
@@ -378,6 +461,9 @@ serve(async (req) => {
 
     // ── VERIFY-RESET-TOKEN ─────────────────────────────────────────────────
     if (action === 'verify-reset-token') {
+      if (await isRateLimited(supabase, `verify-reset:${ip}`, 30, 15 * 60)) {
+        return json({ error: 'Muitas tentativas. Aguarde alguns minutos.', valid: false }, 429);
+      }
       const { token } = body;
       if (!token) {
         return new Response(JSON.stringify({ error: 'Token não fornecido' }),
@@ -409,8 +495,14 @@ serve(async (req) => {
     if (action === 'reset-password') {
       const { token, password, clientId } = body;
 
-      // Legacy flow: admin resets by clientId
+      // Fluxo do painel: admin redefine pelo clientId (EXIGE admin logado)
       if (clientId && password && !token) {
+        if (!isInternalRequest(req) && !(await isAdminRequest(req))) {
+          return json({ error: 'Não autorizado' }, 401);
+        }
+        if (!validPassword(password)) {
+          return json({ error: 'A senha deve ter entre 8 e 128 caracteres' }, 400);
+        }
         const { data: existingUser } = await supabase.from('client_users').select('id').eq('client_id', clientId).maybeSingle();
         if (!existingUser) {
           return new Response(JSON.stringify({ error: 'Usuário não encontrado' }),
@@ -418,6 +510,7 @@ serve(async (req) => {
         }
         const passwordHash = await hashPassword(password);
         await supabase.from('client_users').update({ password_hash: passwordHash, updated_at: new Date().toISOString() }).eq('id', existingUser.id);
+        await supabase.from('client_sessions').delete().eq('client_user_id', existingUser.id);
         return new Response(JSON.stringify({ success: true }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -426,6 +519,12 @@ serve(async (req) => {
       if (!token || !password) {
         return new Response(JSON.stringify({ error: 'Token e senha são obrigatórios' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      if (!validPassword(password)) {
+        return json({ error: 'A senha deve ter entre 8 e 128 caracteres' }, 400);
+      }
+      if (await isRateLimited(supabase, `reset-password:${ip}`, 10, 15 * 60)) {
+        return json({ error: 'Muitas tentativas. Aguarde alguns minutos.' }, 429);
       }
 
       const { data: clientUser } = await supabase
@@ -451,6 +550,8 @@ serve(async (req) => {
         reset_token_expires: null,
         updated_at: new Date().toISOString(),
       }).eq('id', clientUser.id);
+      // Derruba sessões abertas depois de trocar a senha
+      await supabase.from('client_sessions').delete().eq('client_user_id', clientUser.id);
 
       return new Response(JSON.stringify({ success: true }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

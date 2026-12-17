@@ -70,15 +70,8 @@ const EfiSettings = () => {
             is_active: !!data.settings.is_active,
             updated_at: data.settings.updated_at,
           });
-        } else {
-          // Pre-fill with known credentials
-          setSettings(prev => ({
-            ...prev,
-            client_id: 'Client_Id_9f56674f99f6ead4692bde21d14643533c141ed8',
-            client_secret: 'Client_Secret_cd76491961078685347f8ccf6c55d9c11813310c',
-            pix_key: '66.214.350/0001-69',
-          }));
         }
+        // Credenciais nunca ficam no código do site: preencha pelo formulário.
       } catch (e) {
         console.error('[EfiSettings] fetch error:', e);
       } finally {

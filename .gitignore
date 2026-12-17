@@ -48,3 +48,8 @@ dist-ssr
 /check_column.cjs
 /check_msgs.mjs
 /test_site.cjs
+
+# Variáveis de ambiente (nunca versionar)
+.env
+.env.*
+!.env.example

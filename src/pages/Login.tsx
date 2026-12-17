@@ -11,7 +11,7 @@ import logo from '@/assets/logo-pcon-grande.png';
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, isLoading: authLoading } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,13 +23,11 @@ const Login = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  if (isAuthenticated) return null;
+  if (isAuthenticated || authLoading) return null;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
-    await new Promise((resolve) => setTimeout(resolve, 500));
 
     if (!username || !password) {
       toast.error('Por favor, preencha todos os campos.');
@@ -37,13 +35,13 @@ const Login = () => {
       return;
     }
 
-    const success = login(username, password);
+    const result = await login(username, password);
 
-    if (success) {
+    if (result.success) {
       toast.success('Login realizado com sucesso!');
       navigate('/dashboard');
     } else {
-      toast.error('Usuário ou senha incorretos.');
+      toast.error(result.error || 'Email ou senha incorretos.');
     }
 
     setIsLoading(false);
@@ -102,16 +100,16 @@ const Login = () => {
           
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground/80">Usuário</label>
+              <label className="text-sm font-medium text-foreground/80">Email</label>
               <div className="relative group">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-primary transition-colors duration-200" />
                 <Input
-                  type="text"
-                  placeholder="Digite seu usuário"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="Digite seu email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value.trim())}
-                  className="pl-12 bg-secondary/50 border-border/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 h-12 rounded-xl transition-all duration-200"
-                  autoComplete="off" />
+                  className="pl-12 bg-secondary/50 border-border/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 h-12 rounded-xl transition-all duration-200" />
                 
               </div>
             </div>

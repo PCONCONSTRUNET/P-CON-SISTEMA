@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { adminAuthHeaders } from '@/lib/adminAuth';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Filter, MoreHorizontal, Mail, Phone, Trash2, RefreshCw, CreditCard, QrCode, FileText, Loader2, Link2, Send, Eye, EyeOff, Pencil, Download, User, Receipt, Calendar, Gift, Copy, Lock, Flag, AlertTriangle } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
@@ -273,8 +274,8 @@ const Clients = () => {
       return;
     }
 
-    if (accessPassword.length < 6) {
-      toast.error('A senha deve ter pelo menos 6 caracteres');
+    if (accessPassword.length < 8) {
+      toast.error('A senha deve ter pelo menos 8 caracteres');
       return;
     }
 
@@ -284,10 +285,7 @@ const Clients = () => {
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/client-auth-new?action=register`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          },
+          headers: await adminAuthHeaders(),
           body: JSON.stringify({
             clientId: selectedClient.id,
             email: selectedClient.email,
@@ -324,8 +322,8 @@ const Clients = () => {
       return;
     }
 
-    if (accessPassword.length < 6) {
-      toast.error('A senha deve ter pelo menos 6 caracteres');
+    if (accessPassword.length < 8) {
+      toast.error('A senha deve ter pelo menos 8 caracteres');
       return;
     }
 
@@ -335,10 +333,7 @@ const Clients = () => {
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/client-auth-new?action=reset-password`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          },
+          headers: await adminAuthHeaders(),
           body: JSON.stringify({
             clientId: selectedClient.id,
             password: accessPassword,
@@ -931,7 +926,7 @@ const Clients = () => {
                     <div className="relative">
                       <Input
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Mínimo 6 caracteres"
+                        placeholder="Mínimo 8 caracteres"
                         value={accessPassword}
                         onChange={(e) => setAccessPassword(e.target.value)}
                         className="bg-secondary/50 border-border/50 pr-10"

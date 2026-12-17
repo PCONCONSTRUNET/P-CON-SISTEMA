@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { requireAdminOrInternal, internalHeaders, serviceRoleKey } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -160,6 +161,10 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Só admin logado no painel ou chamadas internas (cron / outras funções)
+  const unauthorized = await requireAdminOrInternal(req, corsHeaders);
+  if (unauthorized) return unauthorized;
+
   try {
     const { proposalId, eventType, skipWhatsapp = false } = await req.json();
 
@@ -171,10 +176,10 @@ serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseServerKey = serviceRoleKey();
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
+    const supabase = createClient(supabaseUrl, supabaseServerKey);
 
     const { data: proposal, error: proposalError } = await supabase
       .from("proposals")
@@ -253,10 +258,7 @@ serve(async (req) => {
     if (shouldSendWhatsapp) {
       const whatsappResponse = await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${anonKey}`,
-        },
+        headers: internalHeaders(),
         body: JSON.stringify({
           phone: notificationPhone,
           message: buildWhatsAppMessage(proposal, eventType as EventType, publicUrl),

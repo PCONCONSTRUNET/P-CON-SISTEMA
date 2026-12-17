@@ -28,7 +28,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { usePaymentGateway, PaymentGatewayId, GATEWAY_LABELS } from '@/hooks/usePaymentGateway';
 import { calculateCardPricing } from '@/utils/cardFees';
 import {
-  ensureSubscriptionPaymentLink,
   SubscriptionPaymentLinkRecord,
 } from '@/utils/subscriptionLinks';
 import pixIcon from '@/assets/pix-icon.svg';
@@ -122,81 +121,25 @@ const SubscriptionCheckoutPublic = () => {
     setIsPaidLocally(false);
 
     try {
-      // 1. Tenta localizar pelo token único do link do ciclo
-      const { data: linkMatch } = await supabase
-        .from('subscription_payment_links')
-        .select(`
-          *,
-          subscriptions!inner (
-            id, plan_name, value, status, next_payment,
-            clients!inner (id, name, email, document, phone)
-          )
-        `)
-        .eq('token', id)
-        .maybeSingle();
+      // Busca tudo por uma RPC restrita: token do ciclo → UUID da assinatura → nome (legado).
+      // O navegador não lê mais as tabelas diretamente.
+      const { data: checkout, error: checkoutError } = await (supabase as any).rpc(
+        'public_get_subscription_checkout',
+        { p_id: id },
+      );
+      if (checkoutError || !checkout?.subscription) throw new Error('Assinatura não encontrada');
 
-      if (linkMatch) {
-        const sub = (linkMatch as unknown as { subscriptions: SubscriptionData }).subscriptions;
-        const link = linkMatch as unknown as SubscriptionPaymentLinkRecord;
-        setLinkRecord(link);
-        setSubData(sub);
-        setPaidMethodLabel(link.payment_method || null);
-        if (sub?.clients?.document) {
-          setClientDocument(formatDocumentInput(sub.clients.document));
-        }
-
-        // Se este link já foi pago, procura se há um link pendente para o próximo mês
-        if (link.status === 'paid') {
-          const { data: newerPending } = await supabase
-            .from('subscription_payment_links')
-            .select('*')
-            .eq('subscription_id', sub.id)
-            .eq('status', 'pending')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          setNextCycleLink((newerPending as SubscriptionPaymentLinkRecord) || null);
-        } else {
-          setNextCycleLink(null);
-        }
-        return;
+      const sub = checkout.subscription as SubscriptionData;
+      const link = (checkout.link as SubscriptionPaymentLinkRecord) || null;
+      setSubData(sub);
+      setLinkRecord(link);
+      setPaidMethodLabel(link?.payment_method || null);
+      if (sub?.clients?.document) {
+        setClientDocument(formatDocumentInput(sub.clients.document));
       }
-
-      // 2. Fallback para links legados por UUID da assinatura ou primeiro nome
-      let query = supabase
-        .from('subscriptions')
-        .select(`
-          id, plan_name, value, status, next_payment,
-          clients!inner (id, name, email, document, phone)
-        `);
-
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (uuidRegex.test(id)) {
-        query = query.eq('id', id);
-      } else {
-        const decodedId = decodeURIComponent(id);
-        query = query.ilike('clients.name', `${decodedId}%`).eq('status', 'active');
-      }
-
-      const { data, error } = await query.limit(1).maybeSingle();
-      if (error || !data) throw new Error('Assinatura não encontrada');
-
-      const typedSub = data as unknown as SubscriptionData;
-      setSubData(typedSub);
-      if (typedSub.clients?.document) {
-        setClientDocument(formatDocumentInput(typedSub.clients.document));
-      }
-
-      const ensuredLink = await ensureSubscriptionPaymentLink({
-        id: typedSub.id,
-        client_id: typedSub.clients.id,
-        value: typedSub.value,
-        next_payment: typedSub.next_payment,
-        status: typedSub.status,
-      });
-      setLinkRecord(ensuredLink);
-      setNextCycleLink(null);
+      setNextCycleLink(
+        link?.status === 'paid' ? ((checkout.next_cycle_link as SubscriptionPaymentLinkRecord) || null) : null,
+      );
     } catch (err) {
       console.error('Error loading subscription checkout:', err);
       setSubData(null);

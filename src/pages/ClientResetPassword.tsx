@@ -65,8 +65,8 @@ const ClientResetPassword = () => {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error('A senha deve ter pelo menos 6 caracteres');
+    if (password.length < 8) {
+      toast.error('A senha deve ter pelo menos 8 caracteres');
       return;
     }
 
@@ -225,7 +225,7 @@ const ClientResetPassword = () => {
                     <Input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Mínimo 8 caracteres"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="pl-12 pr-12 h-12 bg-secondary/50 border-border/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 transition-all duration-200 rounded-xl"
@@ -280,7 +280,7 @@ const ClientResetPassword = () => {
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {password.length < 6 ? 'Senha muito curta' : password.length < 8 ? 'Senha razoável' : 'Senha forte'}
+                      {password.length < 8 ? 'Senha muito curta' : password.length < 12 ? 'Senha razoável' : 'Senha forte'}
                     </p>
                   </div>
                 )}

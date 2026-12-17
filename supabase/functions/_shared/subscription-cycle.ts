@@ -1,5 +1,6 @@
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { internalHeaders } from "./security.ts";
 export const PUBLIC_APP_URL = "https://www.pconassinantes.site";
 
 export function buildSubscriptionPaymentUrl(token: string): string {
@@ -161,6 +162,35 @@ export async function completeSubscriptionPaymentCycle(
   }
 
   let result: CompletePaymentResult = { advanced: false };
+
+  // 2a. Proteção contra pagamento a menor: o valor da cobrança é informado pelo
+  //     navegador ao gerar o PIX/cartão. Só damos baixa na assinatura / link se o
+  //     valor pago cobrir o valor esperado (pagamentos parciais têm fluxo próprio).
+  const paidAmount = Number(params.amount ?? 0);
+  if (subscriptionId) {
+    const { data: subRow } = await supabase
+      .from("subscriptions")
+      .select("value")
+      .eq("id", subscriptionId)
+      .maybeSingle();
+    const expected = Number(subRow?.value ?? 0);
+    if (expected > 0 && paidAmount + 0.01 < expected) {
+      console.warn(`[cycle] Pagamento ${params.paymentId} abaixo do valor da assinatura (${paidAmount} < ${expected}). Ciclo NÃO avançado.`);
+      return { advanced: false };
+    }
+  }
+  if (params.paymentLinkId) {
+    const { data: linkRow } = await supabase
+      .from("payment_links")
+      .select("amount")
+      .eq("id", params.paymentLinkId)
+      .maybeSingle();
+    const expected = Number(linkRow?.amount ?? 0);
+    if (expected > 0 && paidAmount + 0.01 < expected) {
+      console.warn(`[cycle] Pagamento ${params.paymentId} abaixo do valor do link (${paidAmount} < ${expected}). Link NÃO baixado.`);
+      return { advanced: false };
+    }
+  }
 
   // 2b. Se for link de pagamento avulso, garante baixa imediata em payment_links
   if (params.paymentLinkId) {
@@ -372,10 +402,7 @@ export async function completeSubscriptionPaymentCycle(
 
           await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${supabaseAnonKey}`,
-            },
+            headers: internalHeaders(),
             body: JSON.stringify({
               phone,
               message: confirmMessage,

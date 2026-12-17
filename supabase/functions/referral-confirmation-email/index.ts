@@ -1,4 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { getAdminSupabase, isRateLimited, clientIp } from "../_shared/security.ts";
+
+// Evita injeção de HTML no e-mail (nomes vêm de um formulário público)
+const escapeHtml = (value: unknown) =>
+  String(value ?? "").slice(0, 120)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -147,6 +154,24 @@ serve(async (req) => {
       );
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(referrerEmail)) || String(referrerEmail).length > 160) {
+      return new Response(
+        JSON.stringify({ error: "E-mail inválido" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Função pública: limita envios por IP e por destinatário para não virar disparador de spam
+    const limiter = getAdminSupabase();
+    const ip = clientIp(req);
+    if (await isRateLimited(limiter, `referral-email:${ip}`, 5, 60 * 60) ||
+        await isRateLimited(limiter, `referral-email-to:${String(referrerEmail).toLowerCase()}`, 3, 24 * 60 * 60)) {
+      return new Response(
+        JSON.stringify({ error: "Muitas solicitações. Tente novamente mais tarde." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
     if (!RESEND_API_KEY) {
       console.error("RESEND_API_KEY not configured");
@@ -156,7 +181,7 @@ serve(async (req) => {
       );
     }
 
-    const emailHTML = generateEmailHTML(referrerName, referredName);
+    const emailHTML = generateEmailHTML(escapeHtml(referrerName), escapeHtml(referredName));
 
     const resendResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -191,7 +216,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Erro ao enviar e-mail" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

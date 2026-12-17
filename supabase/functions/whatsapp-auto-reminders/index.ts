@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ensurePendingSubscriptionLink } from "../_shared/subscription-cycle.ts";
 
+import { requireAdminOrInternal, serviceRoleKey } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -20,6 +21,10 @@ const handler = async (req: Request): Promise<Response> => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Só admin logado no painel ou chamadas internas (cron / outras funções)
+  const unauthorized = await requireAdminOrInternal(req, corsHeaders);
+  if (unauthorized) return unauthorized;
+
   if (!AUTO_REMINDERS_ENABLED) {
     console.log("Auto reminders are temporarily disabled");
     return new Response(
@@ -31,7 +36,7 @@ const handler = async (req: Request): Promise<Response> => {
   try {
     const apiToken = Deno.env.get("BTZAP_API_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseKey = serviceRoleKey();
 
     if (!apiToken) {
       console.error("UAZAPI not configured");

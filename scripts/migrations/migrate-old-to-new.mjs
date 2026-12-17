@@ -20,7 +20,7 @@ const OLD_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 
 // ── Banco NOVO ───────────────────────────────────────────────
 const NEW_URL = 'https://bevahgtmcdicyhjnrylk.supabase.co';
-const NEW_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJldmFoZ3RtY2RpY3loam5yeWxrIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NDE1ODI1NywiZXhwIjoyMDg5NzM0MjU3fQ.SeYyVF6I-IEZA_Ejk8_5gyVXiNE2tVl0Yb9glBdGw2E';
+const NEW_KEY = process.env.NEW_SUPABASE_SERVICE_ROLE_KEY || ''; // NUNCA deixe a chave escrita no código
 
 const oldDb = createClient(OLD_URL, OLD_KEY, { auth: { persistSession: false } });
 const newDb = createClient(NEW_URL, NEW_KEY, { auth: { persistSession: false } });

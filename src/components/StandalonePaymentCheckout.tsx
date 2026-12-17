@@ -29,6 +29,7 @@ import {
   isValidCpfOrCnpj,
 } from '@/utils/documentValidation';
 import { supabase } from '@/integrations/supabase/client';
+import { linkScopedClient } from '@/integrations/supabase/linkScopedClient';
 import { toast } from 'sonner';
 
 interface StandalonePaymentCheckoutProps {
@@ -130,29 +131,16 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
     setLink(initialLink);
   }, [initialLink]);
 
+  // Atualiza o status do link a cada 8s (o visitante não tem acesso ao realtime
+  // das tabelas; a leitura é feita por RPC que só devolve este link)
   useEffect(() => {
-    const channel = supabase
-      .channel(`standalone-link-${link.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'payment_links',
-          filter: `id=eq.${link.id}`,
-        },
-        (payload) => {
-          if (payload.new) {
-            setLink(payload.new as PaymentLinkRecord);
-          }
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [link.id]);
+    if (link.status === 'paid' || link.status === 'cancelled') return;
+    const timer = setInterval(async () => {
+      const { data } = await (supabase as any).rpc('public_get_payment_link', { p_token: link.token });
+      if (data) setLink(data as PaymentLinkRecord);
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [link.token, link.status]);
 
   // Ajusta aba inicial automaticamente se um método não estiver disponível
   useEffect(() => {
@@ -180,18 +168,11 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
         });
 
         if (rpcError) {
-          throw rpcError;
+          console.error('complete_payment_link error:', rpcError);
         }
-      } catch {
-        // Fallback direto caso RPC ainda não exista
-        await (supabase as any)
-          .from('payment_links')
-          .update({
-            status: 'paid',
-            payment_method: paymentMethod,
-            paid_at: nowIso,
-          })
-          .eq('id', link.id);
+      } catch (err) {
+        // A baixa definitiva é feita pelo webhook / check-status do gateway
+        console.error('complete_payment_link error:', err);
       }
 
       setLink((prev) => ({
@@ -341,58 +322,7 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
           };
         }
       } catch (rpcErr: any) {
-        const msg = String(rpcErr?.message || '');
-        const code = String(rpcErr?.code || '');
-        const isMissingRpc = code === 'PGRST202' || msg.includes('prepare_payment_link_payer');
-        if (!isMissingRpc) {
-          throw rpcErr;
-        }
-
-        // Fallback caso a RPC ainda não esteja publicada
-        const { data: allClients } = await supabase
-          .from('clients')
-          .select('id, name, email, document')
-          .limit(500);
-
-        const existingClient = (allClients || []).find(
-          (c) => cleanDocumentDigits(c.document) === cleanDoc,
-        );
-
-        const fallbackEmail =
-          existingClient?.email || `${cleanDoc}@cliente.pconassinantes.site`;
-        let clientId = existingClient?.id;
-
-        if (!clientId) {
-          const { data: insertedClient, error: insertClientError } = await supabase
-            .from('clients')
-            .insert({
-              name: trimmedName,
-              email: fallbackEmail,
-              document: formattedDoc,
-              status: 'active',
-            })
-            .select('id')
-            .single();
-          if (insertClientError) throw insertClientError;
-          clientId = insertedClient.id;
-        }
-
-        await (supabase as any)
-          .from('payment_links')
-          .update({
-            client_id: clientId,
-            payer_name: trimmedName,
-            payer_document: formattedDoc,
-            payer_email: fallbackEmail,
-          })
-          .eq('id', link.id);
-
-        payer = {
-          clientId,
-          name: trimmedName,
-          document: formattedDoc,
-          email: fallbackEmail,
-        };
+        throw rpcErr;
       }
 
       if (!payer) {
@@ -463,7 +393,7 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
       }
 
       if (response.paymentId) {
-        await (supabase as any).rpc('finalize_card_payment_attempt', {
+        await (linkScopedClient(link.token) as any).rpc('finalize_card_payment_attempt', {
           p_transaction_id: String(response.paymentId),
           p_client_id: resolvedPayer.clientId,
           p_base_amount: Number(link.amount),

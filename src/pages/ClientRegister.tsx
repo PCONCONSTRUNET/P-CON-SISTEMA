@@ -16,7 +16,7 @@ const registerSchema = z.object({
   email: z.string().email('Email inválido').max(255),
   phone: z.string().min(10, 'Telefone inválido').max(15),
   document: z.string().min(11, 'CPF/CNPJ inválido').max(18),
-  password: z.string().min(6, 'Senha deve ter pelo menos 6 caracteres'),
+  password: z.string().min(8, 'Senha deve ter pelo menos 8 caracteres'),
   confirmPassword: z.string()
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Senhas não conferem",

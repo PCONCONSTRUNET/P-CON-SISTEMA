@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { safeEqual, serviceRoleKey } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,9 +12,19 @@ const handler = async (req: Request): Promise<Response> => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Se BTZAP_WEBHOOK_SECRET estiver configurado, exige ?key=<segredo> na URL
+  // (o btzap-setup já cadastra a URL com a chave).
+  const expectedKey = Deno.env.get("BTZAP_WEBHOOK_SECRET") || "";
+  if (expectedKey) {
+    const providedKey = new URL(req.url).searchParams.get("key") || "";
+    if (!safeEqual(providedKey, expectedKey)) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+  }
+
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseKey = serviceRoleKey();
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const payload = await req.json();

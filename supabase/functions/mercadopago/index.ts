@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { completeSubscriptionPaymentCycle } from "../_shared/subscription-cycle.ts";
 
+import { requireAdminOrInternal, serviceRoleKey } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -135,7 +136,7 @@ interface CreateCardPaymentRequest {
 
 const getSupabaseAdmin = () => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabaseKey = serviceRoleKey();
   return createClient(supabaseUrl, supabaseKey);
 };
 
@@ -218,6 +219,13 @@ serve(async (req: Request) => {
 
     const url = new URL(req.url);
     const action = url.searchParams.get("action") || requestBody._action || "";
+
+    // Ações de configuração (credenciais, ativar/desativar, webhook) só para admin
+    const ADMIN_ACTIONS = ["get-settings", "save-settings", "toggle-status", "test-connection"];
+    if (ADMIN_ACTIONS.includes(action)) {
+      const unauthorized = await requireAdminOrInternal(req, corsHeaders);
+      if (unauthorized) return unauthorized;
+    }
 
     console.log("Mercado Pago action:", action);
 

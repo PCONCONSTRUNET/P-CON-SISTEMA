@@ -32,11 +32,7 @@ const ContractPublic = () => {
     const loadContract = async () => {
       if (!id) { setNotFound(true); setLoading(false); return; }
       try {
-        const { data, error } = await supabase
-          .from('contracts')
-          .select('*, client:clients(name, email)')
-          .eq('id', id)
-          .single();
+        const { data, error } = await (supabase as any).rpc('public_get_contract', { p_id: id });
 
         if (error || !data) {
           setNotFound(true);

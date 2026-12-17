@@ -35,7 +35,8 @@ export default async function handler(req, res) {
 
     // Security check: restrict target domain to efipay.com.br
     const parsedUrl = new URL(url);
-    if (!parsedUrl.hostname.endsWith('efipay.com.br')) {
+    const host = parsedUrl.hostname.toLowerCase();
+    if (parsedUrl.protocol !== 'https:' || !(host === 'efipay.com.br' || host.endsWith('.efipay.com.br'))) {
       res.status(403).json({ error: 'Forbidden target domain. Only efipay.com.br is allowed.' });
       return;
     }

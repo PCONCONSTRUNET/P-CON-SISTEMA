@@ -21,11 +21,7 @@ export default function PaymentLinkPublic() {
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await (supabase as any)
-          .from('payment_links')
-          .select('*')
-          .eq('token', id)
-          .maybeSingle();
+        const { data } = await (supabase as any).rpc('public_get_payment_link', { p_token: id });
 
         if (!cancelled) {
           setLink((data as PaymentLinkRecord) || null);

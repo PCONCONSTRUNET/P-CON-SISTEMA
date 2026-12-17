@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { internalHeaders, serviceRoleKey } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -24,7 +25,7 @@ serve(async (req: Request) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseKey = serviceRoleKey();
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const body = await req.json();
@@ -39,8 +40,9 @@ serve(async (req: Request) => {
 
     // Status do pagamento (campo "status" vem em PT: COMPLETO, PENDENTE, etc.)
     const status: string = body.status || "";
-    const { dbStatus, isPaid } = mapMisticStatus(status);
-    const paidAt = isPaid ? new Date().toISOString() : null;
+    // Status informado no corpo: usado só como gatilho. O status real vem da API da Mistic abaixo.
+    let { dbStatus, isPaid } = mapMisticStatus(status);
+    let paidAt: string | null = isPaid ? new Date().toISOString() : null;
 
     console.log(`Webhook: ref=${refFromUrl} | body.transactionId=${body.transactionId} | status=${status} → ${dbStatus}`);
 
@@ -56,7 +58,7 @@ serve(async (req: Request) => {
     if (refFromUrl) {
       const { data } = await supabase
         .from("payments")
-        .select("id, subscription_id, client_id, amount, description, status, proposal_id, proposal_payment_type, payment_method")
+        .select("id, subscription_id, client_id, amount, description, status, proposal_id, proposal_payment_type, payment_method, transaction_id")
         .eq("transaction_id", refFromUrl)
         .maybeSingle();
       paymentRecord = data;
@@ -67,7 +69,7 @@ serve(async (req: Request) => {
     if (!paymentRecord && body.transactionId) {
       const { data } = await supabase
         .from("payments")
-        .select("id, subscription_id, client_id, amount, description, status, proposal_id, proposal_payment_type, payment_method")
+        .select("id, subscription_id, client_id, amount, description, status, proposal_id, proposal_payment_type, payment_method, transaction_id")
         .eq("transaction_id", body.transactionId.toString())
         .maybeSingle();
       paymentRecord = data;
@@ -76,6 +78,42 @@ serve(async (req: Request) => {
 
     if (!paymentRecord) {
       console.log("No payment found. ref:", refFromUrl, "| body.transactionId:", body.transactionId);
+      return new Response("OK", { status: 200 });
+    }
+
+    // ─── SEGURANÇA: confirma o status direto na API da Mistic ────────────────
+    // O corpo do webhook pode ser forjado por qualquer pessoa.
+    {
+      const misticId = String(body.transactionId || paymentRecord.transaction_id || "").trim();
+      const ci = Deno.env.get("MISTIC_CLIENT_ID") || "";
+      const cs = Deno.env.get("MISTIC_CLIENT_SECRET") || "";
+      if (!misticId || !ci || !cs) {
+        console.warn("Mistic webhook: não foi possível verificar na API (id/credenciais ausentes) — ignorando");
+        return new Response("OK", { status: 200 });
+      }
+      try {
+        const verifyRes = await fetch("https://api.misticpay.com/api/transactions/check", {
+          method: "POST",
+          headers: { ci, cs, "Content-Type": "application/json" },
+          body: JSON.stringify({ transactionId: misticId }),
+        });
+        const verifyJson = await verifyRes.json().catch(() => ({}));
+        const tx = verifyJson?.transaction || verifyJson?.data;
+        if (!verifyRes.ok || !tx) {
+          console.warn("Mistic webhook: verificação falhou — ignorando", verifyRes.status);
+          return new Response("OK", { status: 200 });
+        }
+        const verified = mapMisticStatus(String(tx.transactionState || ""));
+        dbStatus = verified.dbStatus;
+        isPaid = verified.isPaid;
+        paidAt = isPaid ? (tx.updatedAt || new Date().toISOString()) : null;
+      } catch (err) {
+        console.error("Mistic webhook: erro ao verificar na API — ignorando", err);
+        return new Response("OK", { status: 200 });
+      }
+    }
+
+    if (dbStatus === "pending") {
       return new Response("OK", { status: 200 });
     }
 
@@ -271,7 +309,7 @@ serve(async (req: Request) => {
               const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
               await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${supabaseAnonKey}` },
+                headers: internalHeaders(),
                 body: JSON.stringify({
                   phone, message: confirmMessage, clientId: client.id,
                   type: "payment_confirmed_auto", paymentId: paymentRecord.id,

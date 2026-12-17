@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { completeSubscriptionPaymentCycle } from "../_shared/subscription-cycle.ts";
 
+import { requireAdminOrInternal, serviceRoleKey } from "../_shared/security.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -13,7 +14,7 @@ const EFI_PIX_BASE = "https://pix.api.efipay.com.br";
 
 const getSupabaseAdmin = () => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabaseKey = serviceRoleKey();
   return createClient(supabaseUrl, supabaseKey);
 };
 
@@ -92,11 +93,18 @@ const getProxyUrl = (req: Request): string => {
   const envProxy = Deno.env.get("VERCEL_PROXY_URL");
   if (envProxy) return envProxy;
 
-  const origin = req.headers.get("origin");
-  if (origin && !origin.includes("localhost") && !origin.includes("127.0.0.1")) {
+  // NUNCA usar o Origin da requisição sem validar: ele é controlado por quem chama,
+  // e o proxy recebe o certificado + chave privada da EFI.
+  const TRUSTED_PROXY_ORIGINS = [
+    "https://www.pconassinantes.site",
+    "https://pconassinantes.site",
+    "https://p-con-sistema.vercel.app",
+  ];
+  const origin = req.headers.get("origin") || "";
+  if (TRUSTED_PROXY_ORIGINS.includes(origin)) {
     return `${origin}/api/efi-proxy`;
   }
-  return "https://p-con-sistema.vercel.app/api/efi-proxy";
+  return "https://www.pconassinantes.site/api/efi-proxy";
 };
 
 // ─── Realiza requisição mTLS via Vercel Proxy ──────────────────────────────────
@@ -235,6 +243,13 @@ serve(async (req: Request) => {
     const url = new URL(req.url);
     const action = url.searchParams.get("action") || requestBody._action || "";
 
+    // Ações de configuração (credenciais, ativar/desativar, webhook) só para admin
+    const ADMIN_ACTIONS = ["get-settings", "save-settings", "toggle-status", "test-connection", "setup-webhook"];
+    if (ADMIN_ACTIONS.includes(action)) {
+      const unauthorized = await requireAdminOrInternal(req, corsHeaders);
+      if (unauthorized) return unauthorized;
+    }
+
     console.log("[efi-pay] action:", action, "| body keys:", Object.keys(requestBody));
 
     // ─── GET STATUS (público, sem segredos) ────────────────────────────────
@@ -365,7 +380,9 @@ serve(async (req: Request) => {
         client_id: data.client_id || "",
         client_secret: data.client_secret ? "••••••••••••••••••••••••••••••••" : "",
         pix_key: data.pix_key || "",
-        certificate_pem: data.certificate_pem || "", // Opcional: pode enviar o PEM mas ocultamos com máscara no front se quiser
+        // Nunca devolve o certificado/chave privada ao navegador
+        certificate_pem: data.certificate_pem ? "••••••••••••••••••••••••••••••••" : "",
+        has_certificate: !!data.certificate_pem,
         is_active: !!data.is_active,
         updated_at: data.updated_at,
       };
@@ -400,7 +417,8 @@ serve(async (req: Request) => {
         payload.client_secret = client_secret.trim();
       }
 
-      if (certificate_pem) {
+      // Ignora a máscara devolvida pelo get-settings (mantém o certificado salvo)
+      if (certificate_pem && !String(certificate_pem).includes("••••")) {
         payload.certificate_pem = certificate_pem.trim();
       }
 

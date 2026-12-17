@@ -6,6 +6,7 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 
+import { requireAdminOrInternal } from "../_shared/security.ts";
 const APP_BASE_URL = 'https://www.pconassinantes.site';
 const ONESIGNAL_APP_ID = Deno.env.get('ONESIGNAL_APP_ID') ?? '';
 const ONESIGNAL_REST_KEY =
@@ -28,6 +29,10 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
   }
+
+  // Só admin logado no painel ou chamadas internas (cron / outras funções)
+  const unauthorized = await requireAdminOrInternal(req, CORS_HEADERS);
+  if (unauthorized) return unauthorized;
 
   try {
     if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_KEY) {
