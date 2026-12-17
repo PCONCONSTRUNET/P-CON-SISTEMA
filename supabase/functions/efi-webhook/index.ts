@@ -64,7 +64,7 @@ serve(async (req: Request) => {
       try {
         const res = await fetch(`${supabaseUrl}/functions/v1/efi-pay?action=check-status`, {
           method: "POST",
-          headers: internalHeaders(),
+          headers: await internalHeaders(),
           body: JSON.stringify({ _action: "check-status", paymentId: txid }),
         });
         const result = await res.json().catch(() => ({}));

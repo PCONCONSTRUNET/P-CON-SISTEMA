@@ -258,7 +258,7 @@ serve(async (req) => {
     if (shouldSendWhatsapp) {
       const whatsappResponse = await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
         method: "POST",
-        headers: internalHeaders(),
+        headers: await internalHeaders(),
         body: JSON.stringify({
           phone: notificationPhone,
           message: buildWhatsAppMessage(proposal, eventType as EventType, publicUrl),

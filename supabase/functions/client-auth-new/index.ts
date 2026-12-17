@@ -186,7 +186,7 @@ serve(async (req) => {
 
     // ── REGISTER (admin) ───────────────────────────────────────────────────
     if (action === 'register') {
-      if (!isInternalRequest(req) && !(await isAdminRequest(req))) {
+      if (!(await isInternalRequest(req)) && !(await isAdminRequest(req))) {
         return json({ error: 'Não autorizado' }, 401);
       }
       const { clientId, email, password } = body;
@@ -497,7 +497,7 @@ serve(async (req) => {
 
       // Fluxo do painel: admin redefine pelo clientId (EXIGE admin logado)
       if (clientId && password && !token) {
-        if (!isInternalRequest(req) && !(await isAdminRequest(req))) {
+        if (!(await isInternalRequest(req)) && !(await isAdminRequest(req))) {
           return json({ error: 'Não autorizado' }, 401);
         }
         if (!validPassword(password)) {

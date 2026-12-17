@@ -309,7 +309,7 @@ serve(async (req: Request) => {
               const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
               await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
                 method: "POST",
-                headers: internalHeaders(),
+                headers: await internalHeaders(),
                 body: JSON.stringify({
                   phone, message: confirmMessage, clientId: client.id,
                   type: "payment_confirmed_auto", paymentId: paymentRecord.id,

@@ -49,24 +49,15 @@ select id, email from auth.users where email = 'SEU_EMAIL_AQUI';
 
 ## 4. Segredo interno das funções
 
-A migração criou um segredo no Vault. Para ver o valor:
+Não precisa cadastrar nada. A migração cria o segredo no Vault e as funções o leem direto do banco
+(RPC `get_internal_function_secret`, migração `20261216233000_internal_secret_rpc.sql`).
+O cron da Vercel foi removido; os lembretes rodam só pelo pg_cron do Supabase.
 
-```sql
-select decrypted_secret from vault.decrypted_secrets where name = 'INTERNAL_FUNCTION_SECRET';
-```
-
-Copie o valor e configure:
+Opcional, para proteger o webhook do WhatsApp:
 
 ```bash
-supabase secrets set INTERNAL_FUNCTION_SECRET=COLE_O_VALOR_AQUI
-# opcional, protege o webhook do WhatsApp:
 supabase secrets set BTZAP_WEBHOOK_SECRET=$(openssl rand -hex 24)
 ```
-
-Na **Vercel** (Settings → Environment Variables), adicione:
-
-- `INTERNAL_FUNCTION_SECRET`: o mesmo valor acima
-- `CRON_SECRET`: um valor aleatório novo (`openssl rand -hex 24`). A Vercel envia esse valor sozinha no cron.
 
 ---
 

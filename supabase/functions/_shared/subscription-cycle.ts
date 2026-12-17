@@ -402,7 +402,7 @@ export async function completeSubscriptionPaymentCycle(
 
           await fetch(`${supabaseUrl}/functions/v1/whatsapp-send`, {
             method: "POST",
-            headers: internalHeaders(),
+            headers: await internalHeaders(),
             body: JSON.stringify({
               phone,
               message: confirmMessage,

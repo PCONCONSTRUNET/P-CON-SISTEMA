@@ -60,11 +60,31 @@ function bearerToken(req: Request): string {
   return header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
 }
 
+// Segredo interno: vem da variável INTERNAL_FUNCTION_SECRET ou, se ela não
+// existir, do Vault do banco (RPC get_internal_function_secret, só service_role).
+let cachedInternalSecret: string | null = null;
+export async function getInternalSecret(): Promise<string> {
+  const fromEnv = Deno.env.get("INTERNAL_FUNCTION_SECRET") || "";
+  if (fromEnv) return fromEnv;
+  if (cachedInternalSecret !== null) return cachedInternalSecret;
+  try {
+    const { data, error } = await getAdminSupabase().rpc("get_internal_function_secret");
+    if (error) throw error;
+    cachedInternalSecret = typeof data === "string" ? data : "";
+  } catch (err) {
+    console.error("[security] Não foi possível ler INTERNAL_FUNCTION_SECRET do Vault:", err);
+    return "";
+  }
+  return cachedInternalSecret;
+}
+
 /** true se a chamada veio de um processo interno confiável. */
-export function isInternalRequest(req: Request): boolean {
-  const expected = Deno.env.get("INTERNAL_FUNCTION_SECRET") || "";
+export async function isInternalRequest(req: Request): Promise<boolean> {
   const provided = req.headers.get("x-internal-secret") || "";
-  if (expected && safeEqual(provided, expected)) return true;
+  if (provided) {
+    const expected = await getInternalSecret();
+    if (expected && safeEqual(provided, expected)) return true;
+  }
 
   const token = bearerToken(req);
   const candidates = [serviceRoleKey(), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || ""].filter(Boolean);
@@ -94,7 +114,7 @@ export async function requireAdminOrInternal(
   req: Request,
   corsHeaders: Record<string, string>,
 ): Promise<Response | null> {
-  if (isInternalRequest(req)) return null;
+  if (await isInternalRequest(req)) return null;
   if (await isAdminRequest(req)) return null;
   return new Response(JSON.stringify({ error: "Não autorizado" }), {
     status: 401,
@@ -103,10 +123,10 @@ export async function requireAdminOrInternal(
 }
 
 /** Headers internos para uma Edge Function chamar outra. */
-export function internalHeaders(): Record<string, string> {
+export async function internalHeaders(): Promise<Record<string, string>> {
   return {
     "Content-Type": "application/json",
-    "x-internal-secret": Deno.env.get("INTERNAL_FUNCTION_SECRET") || "",
+    "x-internal-secret": await getInternalSecret(),
     "apikey": serviceRoleKey(),
   };
 }
