@@ -20,6 +20,7 @@ import {
   Send,
   Wallet,
   Link2,
+  StickyNote,
 } from 'lucide-react';
 import { startTransition, MouseEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,6 +35,7 @@ const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
   { icon: BarChart3, label: 'Financeiro', path: '/financial' },
   { icon: Wallet2, label: 'Gastos', path: '/expenses' },
+  { icon: StickyNote, label: 'Meus Lembretes', path: '/meus-lembretes' },
   { icon: Users, label: 'Clientes', path: '/clients' },
   { icon: CreditCard, label: 'Assinaturas', path: '/subscriptions' },
   { icon: Receipt, label: 'Pagamentos', path: '/payments' },
