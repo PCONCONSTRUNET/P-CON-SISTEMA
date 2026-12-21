@@ -79,6 +79,7 @@ const App = () => (
                       <Route path="/coupons" element={<AdminPages.ClientCoupons />} />
                       <Route path="/financial" element={<AdminPages.Financial />} />
                       <Route path="/expenses" element={<AdminPages.Expenses />} />
+                      <Route path="/meus-lembretes" element={<AdminPages.AdminReminders />} />
                       <Route path="/email" element={<AdminPages.EmailSettings />} />
                       <Route path="/efi-settings" element={<AdminPages.EfiSettings />} />
                       <Route path="/mercado-pago-settings" element={<AdminPages.MercadoPagoSettings />} />
