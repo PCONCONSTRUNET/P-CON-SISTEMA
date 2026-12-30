@@ -25,6 +25,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import DashboardLayout from '@/components/DashboardLayout';
 import DataTable from '@/components/DataTable';
 import StatusBadge from '@/components/StatusBadge';
@@ -591,7 +592,7 @@ export default function PaymentLinks() {
         <div className="space-y-1">
           <StatusBadge status={item.status} />
           {item.status === 'paid' && item.payment_method && (
-            <div className="text-[11px] text-muted-foreground">{item.payment_method}</div>
+            <div className="text-[11px] text-muted-foreground">{formatPaymentMethod(item.payment_method)}</div>
           )}
         </div>
       ),
@@ -1239,7 +1240,7 @@ export default function PaymentLinks() {
                     </div>
                     <div className="text-right space-y-0.5 text-xs">
                       <p className="text-white/75">
-                        Forma: <span className="font-semibold text-white">{effectiveMethod || (detailsLink.allow_pix && detailsLink.allow_card ? 'PIX / Cartão' : detailsLink.allow_pix ? 'PIX' : 'Cartão')}</span>
+                        Forma: <span className="font-semibold text-white">{(effectiveMethod && formatPaymentMethod(effectiveMethod)) || (detailsLink.allow_pix && detailsLink.allow_card ? 'PIX / Cartão' : detailsLink.allow_pix ? 'PIX' : 'Cartão')}</span>
                       </p>
                       <p className="text-white/60">
                         Criado em {formatBrazilDateTime(detailsLink.created_at)}

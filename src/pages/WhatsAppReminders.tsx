@@ -392,7 +392,7 @@ export default function WhatsAppReminders() {
         {templates.map((template) => (
           <TabsContent key={template.template_key} value={template.template_key} className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-3">
                 <div className={cn('p-2 rounded-lg bg-primary/10')}>
                   <MessageSquare className={cn('w-5 h-5', templateColors[template.template_key] || 'text-primary')} />
@@ -404,7 +404,7 @@ export default function WhatsAppReminders() {
                   <p className="text-sm text-muted-foreground">{template.description}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
                   <Label htmlFor={`active-${template.id}`} className="text-sm text-muted-foreground">
                     Ativo

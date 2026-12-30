@@ -221,13 +221,9 @@ const Referrals = () => {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          className="flex sm:justify-end"
         >
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Indicações</h1>
-            <p className="text-muted-foreground text-sm">Gerencie os formulários de indicação recebidos</p>
-          </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" size="sm" onClick={copyFormLink}>
               <Copy className="h-4 w-4 mr-2" />
               Copiar link do formulário

@@ -25,10 +25,11 @@ const StatusBadge = ({ status, className }: StatusBadgeProps) => {
   
   return (
     <span className={cn(
-      'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium',
+      'inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium',
       config.className,
       className
     )}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {config.label}
     </span>
   );

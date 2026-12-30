@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Copy, CheckCircle, LoaderCircle, RefreshCw, ExternalLink } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import pixIcon from '@/assets/pix-icon.svg';
@@ -100,11 +101,7 @@ const PixQRCode = ({
       {/* Header com logo maior (oculto no modo compacto) */}
       <div className={compact ? 'flex items-center justify-center gap-1.5' : 'flex flex-col items-center gap-2'}>
         {!compact && (
-          <img
-            src="/images/logo-pcon-white.png"
-            alt="P-CON CONSTRUNET"
-            className="h-14 object-contain"
-          />
+          <BrandLogo className="h-10" />
         )}
         <div className={compact ? 'flex items-center gap-1.5' : 'flex items-center gap-2 mt-1'}>
           <img src={pixIcon} alt="PIX" className={compact ? 'h-4 w-4' : 'h-5 w-5'} />

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Label, Legend } from 'recharts';
 import { format, subMonths, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -81,7 +81,7 @@ const DashboardCharts = ({ payments }: DashboardChartsProps) => {
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="glass-card p-3 border border-border/50 shadow-lg">
+        <div className="surface-solid rounded-xl px-3 py-2">
           <p className="text-sm font-medium text-foreground capitalize">{payload[0].payload.fullName || label}</p>
           <p className="text-sm text-primary font-semibold">
             {formatCurrency(payload[0].value)}
@@ -95,7 +95,7 @@ const DashboardCharts = ({ payments }: DashboardChartsProps) => {
   const PieTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="glass-card p-3 border border-border/50 shadow-lg">
+        <div className="surface-solid rounded-xl px-3 py-2">
           <p className="text-sm font-medium text-foreground">{payload[0].name}</p>
           <p className="text-sm text-muted-foreground">{payload[0].value} pagamentos</p>
           <p className="text-sm font-semibold" style={{ color: payload[0].payload.color }}>
@@ -116,28 +116,39 @@ const DashboardCharts = ({ payments }: DashboardChartsProps) => {
         </h3>
         <div className="h-[250px] sm:h-[280px]">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+            <BarChart data={monthlyData} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="revenueBar" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(208 95% 68%)" />
+                  <stop offset="100%" stopColor="hsl(216 80% 48%)" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
               <XAxis 
                 dataKey="name" 
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
+                axisLine={false}
                 tickLine={false}
+                tickMargin={8}
               />
               <YAxis 
                 tickFormatter={(value) => formatCurrency(value)}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
-                axisLine={{ stroke: 'hsl(var(--border))' }}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+                axisLine={false}
                 tickLine={false}
-                width={80}
+                width={64}
               />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(212 90% 80% / 0.07)', radius: 8 }} />
               <Bar 
                 dataKey="revenue" 
-                fill="hsl(var(--primary))" 
-                radius={[4, 4, 0, 0]}
-                maxBarSize={50}
-              />
+                fill="url(#revenueBar)"
+                radius={[8, 8, 2, 2]}
+                maxBarSize={48}
+              >
+                {monthlyData.map((month, index) => (
+                  <Cell key={month.fullName} fillOpacity={index === monthlyData.length - 1 ? 1 : 0.6} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -156,14 +167,30 @@ const DashboardCharts = ({ payments }: DashboardChartsProps) => {
                   data={statusData}
                   cx="50%"
                   cy="45%"
-                  innerRadius={50}
-                  outerRadius={80}
-                  paddingAngle={2}
+                  innerRadius={66}
+                  outerRadius={90}
+                  paddingAngle={3}
+                  cornerRadius={5}
+                  stroke="none"
                   dataKey="value"
                 >
                   {statusData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
+                  <Label
+                    position="center"
+                    content={({ viewBox }) => {
+                      const { cx, cy } = viewBox as { cx: number; cy: number };
+                      return (
+                        <text x={cx} y={cy} textAnchor="middle" fill="#fff">
+                          <tspan x={cx} dy="-0.05em" fontSize="26" fontWeight="700" fontFamily="Poppins, sans-serif">
+                            {statusData.reduce((acc, item) => acc + item.value, 0)}
+                          </tspan>
+                          <tspan x={cx} dy="1.7em" fontSize="12" fill="hsl(var(--muted-foreground))">pagamentos</tspan>
+                        </text>
+                      );
+                    }}
+                  />
                 </Pie>
                 <Tooltip content={<PieTooltip />} />
                 <Legend 

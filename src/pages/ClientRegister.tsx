@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Loader2, User, Mail, Phone, FileText, Lock, ArrowRight, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import logo from '@/assets/logo-pcon-pwa-large.png';
 import BlueBackground from '@/components/BlueBackground';
 import { z } from 'zod';
 
@@ -148,17 +148,12 @@ const ClientRegister = () => {
         <div className="glass-card px-5 pb-5 pt-0 sm:px-8 sm:pb-8 sm:pt-0">
           {/* Logo */}
           <motion.div 
-            className="flex justify-center -mt-4 sm:-mt-12 -mb-16 sm:-mb-24"
+            className="flex justify-center pt-7 sm:pt-8 mb-4 sm:mb-5"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.1, duration: 0.4 }}
           >
-            <img 
-              src={logo} 
-              alt="P-CON Logo" 
-              className="w-full max-w-[14rem] sm:max-w-[18rem] h-auto drop-shadow-[0_12px_36px_hsl(var(--primary)/0.35)] brightness-0 invert opacity-90" 
-              style={{ clipPath: 'inset(30% 0 38% 0)' }}
-            />
+            <BrandLogo className="h-12 sm:h-14" />
           </motion.div>
 
           {/* Title */}

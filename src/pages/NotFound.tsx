@@ -74,10 +74,14 @@ const NotFound = () => {
         </div>
       </StyledWrapper>
       
-      <div className="mt-8 z-10 flex justify-center w-full">
+      <div className="relative z-10 mt-4 flex w-full flex-col items-center px-4 text-center">
+        <h1 className="text-2xl font-bold text-foreground">Página não encontrada</h1>
+        <p className="mb-6 mt-2 max-w-sm text-sm text-muted-foreground">
+          O endereço pode ter mudado ou o link está incompleto.
+        </p>
         <Link 
           to="/" 
-          className="px-6 py-3 bg-white text-black font-semibold rounded-lg hover:bg-gray-200 transition-colors shadow-lg z-50 absolute bottom-10"
+          className="btn-blue px-6 py-3 text-white"
         >
           Voltar para o Início
         </Link>
@@ -92,7 +96,8 @@ const Container = styled.div`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background-color: #0f172a; /* keeping dark theme logic from dashboard */
+  background-color: hsl(215 70% 8%);
+  overflow: hidden;
   position: relative;
 `;
 

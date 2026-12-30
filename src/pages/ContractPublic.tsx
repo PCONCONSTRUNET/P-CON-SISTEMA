@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { FileSignature, Download, Loader2, XCircle, ShieldCheck, Calendar, User } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -95,11 +96,7 @@ const ContractPublic = () => {
         <header className="border-b border-border/30 bg-background/50 backdrop-blur-xl sticky top-0 z-20">
           <div className="container mx-auto px-4 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <img
-                src="/images/logo-pcon-white.png"
-                alt="P-CON CONSTRUNET"
-                className="h-12 sm:h-14 w-auto object-contain"
-              />
+              <BrandLogo className="h-8 sm:h-9" />
             </div>
             <Badge className="border border-success/30 bg-success/20 text-success text-xs">
               <ShieldCheck className="h-3 w-3 mr-1" />
@@ -234,11 +231,7 @@ const ContractPublic = () => {
             <p className="text-xs text-muted-foreground mb-1">
               Documento emitido por
             </p>
-            <img
-              src="/images/logo-pcon-white.png"
-              alt="P-CON CONSTRUNET"
-              className="h-8 w-auto object-contain mx-auto opacity-60"
-            />
+            <BrandLogo className="h-6 mx-auto opacity-60" />
             <p className="text-xs text-muted-foreground mt-2">
               © P-CON CONSTRUNET · www.pconassinantes.site
             </p>

@@ -13,6 +13,8 @@ import {
   UserCheck,
   XCircle,
 } from 'lucide-react';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
+import BrandLogo from '@/components/BrandLogo';
 import BlueBackground from '@/components/BlueBackground';
 import PixQRCode from '@/components/PixQRCode';
 import SubscriptionCardPayment, { CardPaymentFormData } from '@/components/SubscriptionCardPayment';
@@ -451,11 +453,7 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
       {/* Header compacto P-CON */}
       <header className="relative z-10 border-b border-white/10 bg-[#07152b]/75 backdrop-blur-md">
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-center justify-between">
-          <img
-            src="/images/logo-pcon-white.png"
-            alt="P-CON"
-            className="h-6 sm:h-7 w-auto object-contain"
-          />
+          <BrandLogo className="h-6 sm:h-7" />
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-emerald-300/90">
             <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Ambiente Seguro</span>
@@ -534,7 +532,7 @@ export default function StandalonePaymentCheckout({ initialLink }: StandalonePay
                     )}
                     <div className="flex items-center justify-between">
                       <span className="text-white/60">Forma</span>
-                      <span className="text-white/90">{link.payment_method || 'PIX'}</span>
+                      <span className="text-white/90">{formatPaymentMethod(link.payment_method, 'PIX')}</span>
                     </div>
                     {link.paid_at && (
                       <div className="flex items-center justify-between">

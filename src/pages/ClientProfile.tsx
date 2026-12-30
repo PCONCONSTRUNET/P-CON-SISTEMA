@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone, FileText, CreditCard, Calendar, User, Loader2, Plus, QrCode, Receipt, Upload, Trash2, ExternalLink, FileSignature, Gift, Clock, CheckCircle, DollarSign, Lock, Pencil, Flag, FolderArchive, AlertTriangle, Wallet } from 'lucide-react';
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import DashboardLayout from '@/components/DashboardLayout';
 import StatusBadge from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
@@ -1051,7 +1052,7 @@ const ClientProfile = () => {
                             </p>
                           )}
                           {payment.payment_method && (
-                            <p className="text-xs text-muted-foreground uppercase">{payment.payment_method}</p>
+                            <p className="text-xs text-muted-foreground">{formatPaymentMethod(payment.payment_method)}</p>
                           )}
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 flex-wrap">
@@ -1268,7 +1269,7 @@ const ClientProfile = () => {
 
       {/* PIX QR Code Modal */}
       <Dialog open={showPixModal} onOpenChange={setShowPixModal}>
-        <DialogContent className="sm:max-w-md border-primary/20 bg-background/95 backdrop-blur-xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader className="sr-only">
             <DialogTitle>Pagamento PIX</DialogTitle>
             <DialogDescription>Escaneie o QR Code ou copie o código para pagar</DialogDescription>

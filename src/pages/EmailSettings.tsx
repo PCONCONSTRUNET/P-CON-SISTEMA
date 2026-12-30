@@ -156,19 +156,8 @@ const EmailSettings = () => {
   const minutes = Array.from({ length: 12 }, (_, i) => (i * 5).toString());
 
   return (
-    <DashboardLayout title="Email">
+    <DashboardLayout title="Email" subtitle="Configurações e envio de emails de cobrança">
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-foreground flex items-center gap-2">
-            <Mail className="w-7 h-7 text-primary" />
-            Email
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Configurações e envio de emails de cobrança
-          </p>
-        </div>
-
         {/* Domínio configurado */}
         <Card className="glass-card border-border/50">
           <CardHeader>
@@ -296,7 +285,7 @@ const EmailSettings = () => {
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Clock className="w-5 h-5 text-primary" />
-                  Lembrete D-5 (Automático)
+                  Lembrete D‑5 (Automático)
                 </CardTitle>
                 <CardDescription className="mt-1">
                   Email enviado automaticamente 5 dias antes do vencimento da assinatura

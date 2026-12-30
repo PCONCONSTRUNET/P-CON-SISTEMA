@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Wallet, Key, Shield, CheckCircle2, AlertTriangle, Loader2, Save, Eye, EyeOff, Copy, ExternalLink, Power, PowerOff } from 'lucide-react';
+import { Key, Shield, CheckCircle2, AlertTriangle, Loader2, Save, Eye, EyeOff, Copy, ExternalLink, Power, PowerOff } from 'lucide-react';
 import DashboardLayout from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -226,7 +226,7 @@ const MercadoPagoSettings = () => {
 
   if (loading) {
     return (
-      <DashboardLayout title="Mercado Pago">
+      <DashboardLayout title="Mercado Pago" subtitle="Credenciais para pagamentos via PIX e cartão">
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
@@ -235,19 +235,8 @@ const MercadoPagoSettings = () => {
   }
 
   return (
-    <DashboardLayout title="Mercado Pago">
+    <DashboardLayout title="Mercado Pago" subtitle="Credenciais para pagamentos via PIX e cartão">
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-foreground flex items-center gap-2">
-            <Wallet className="w-7 h-7 text-primary" />
-            Configurações Mercado Pago
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Configure as credenciais do Mercado Pago para processar pagamentos via PIX e Checkout
-          </p>
-        </div>
-
         {/* Status Card */}
         <Card className="glass-card border-border/50">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

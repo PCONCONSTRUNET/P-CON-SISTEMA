@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle, Send, User, UserPlus } from 'lucide-react';
-import logo from '@/assets/logo-pcon-grande.png';
 import BlueBackground from '@/components/BlueBackground';
 
 const ReferralForm = () => {
@@ -122,7 +122,7 @@ const ReferralForm = () => {
         className="relative z-20 glass-card border-b border-border/20"
       >
         <div className="container mx-auto px-4 py-4 flex items-center justify-center">
-          <img src={logo} alt="P-CON" className="h-12 sm:h-14 w-auto" />
+          <BrandLogo className="h-8 sm:h-9" />
         </div>
       </motion.header>
 

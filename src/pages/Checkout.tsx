@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import { useClientAuth } from '@/contexts/ClientAuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { usePaymentGateway, PaymentGatewayId, GATEWAY_LABELS } from '@/hooks/usePaymentGateway';
 import { useContracts, Contract } from '@/hooks/useContracts';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -30,7 +32,6 @@ import {
   Copy,
   RefreshCw
 } from 'lucide-react';
-import logo from '@/assets/logo-pcon-pwa-large.png';
 import pixIcon from '@/assets/pix-icon.svg';
 
 import BlueBackground from '@/components/BlueBackground';
@@ -569,7 +570,7 @@ const Checkout = () => {
         className="sticky top-4 z-50 mx-4 sm:mx-auto max-w-5xl mt-4 rounded-2xl glass-card border border-border/30 shadow-2xl"
       >
         <div className="px-4 py-3 sm:px-6 sm:py-3 flex items-center justify-between">
-          <img src={logo} alt="Logo P-CON" className="w-auto h-14 sm:h-16 max-w-[12rem] sm:max-w-[16rem] drop-shadow-[0_12px_36px_hsl(var(--primary)/0.35)] brightness-0 invert opacity-90" />
+          <BrandLogo className="h-8 sm:h-9" />
           <div className="flex items-center gap-4">
             <span className="text-sm text-muted-foreground hidden sm:block">
               {client?.name?.split(' ')[0]}
@@ -655,8 +656,8 @@ const Checkout = () => {
                     {/* Contract Info */}
                     <div className="flex flex-col sm:flex-row gap-3 sm:gap-6 mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(30, 79, 163, 0.2)' }}>
-                          <FileText className="h-3.5 w-3.5" style={{ color: '#1E4FA3' }} />
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-sky-400/15">
+                          <FileText className="h-4 w-4 text-primary" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-[10px] text-gray-neutral">Contrato</p>
@@ -667,8 +668,8 @@ const Checkout = () => {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(42, 63, 134, 0.2)' }}>
-                          <Calendar className="h-3.5 w-3.5" style={{ color: '#2A3F86' }} />
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-sky-400/15">
+                          <Calendar className="h-4 w-4 text-primary" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-[10px] text-gray-neutral">Data do Contrato</p>
@@ -859,7 +860,7 @@ const Checkout = () => {
                     <div className="p-3 rounded-xl bg-secondary/30 border border-border/30 mb-4">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(30, 79, 163, 0.2)' }}>
-                          <DollarSign className="h-4 w-4" style={{ color: '#1E4FA3' }} />
+                          <DollarSign className="h-4 w-4 text-primary" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-[10px] text-gray-neutral">
@@ -1038,12 +1039,12 @@ const Checkout = () => {
                       key={payment.id}
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.1 * index }}
-                      className={`p-4 flex items-center justify-between gap-4 hover:bg-secondary/20 transition-colors ${isPaid ? 'cursor-pointer' : ''}`}
+                      transition={{ delay: Math.min(index, 6) * 0.04 }}
+                      className={`p-4 flex items-start sm:items-center justify-between gap-3 sm:gap-4 hover:bg-white/[0.045] transition-colors ${isPaid ? 'cursor-pointer' : ''}`}
                       onClick={() => isPaid && openPaidPaymentDetails(payment)}
                     >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-secondary/50 flex-shrink-0">
+                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-sky-400/15 flex-shrink-0">
                           {payment.payment_method === 'pix' ? (
                             <QrCode className="h-5 w-5 text-primary" />
                           ) : payment.payment_method === 'boleto' ? (
@@ -1063,7 +1064,7 @@ const Checkout = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-muted-foreground">
+                          <p className={`text-xs text-muted-foreground ${isPaid || payment.due_date ? 'hidden sm:block' : ''}`}>
                             Criado em {formatBrazilDate(payment.created_at, "dd/MM/yyyy 'às' HH:mm")}
                           </p>
                           {payment.status === 'pending' && Number(payment.paid_amount || 0) > 0 && (
@@ -1072,28 +1073,29 @@ const Checkout = () => {
                             </p>
                           )}
                           {payment.due_date && (
-                            <p className="text-[10px] text-warning font-medium">
+                            <p className={`text-xs ${isPaid ? 'text-muted-foreground' : 'text-warning font-medium'}`}>
                               Vencimento: {formatBrazilDate(payment.due_date, "dd/MM/yyyy")}
                             </p>
                           )}
                           {payment.status === 'paid' && payment.paid_at && (
-                            <p className="text-[10px] text-success font-medium">
-                              Pago em: {formatBrazilDateTime(payment.paid_at)}
+                            <p className="text-xs text-success font-medium">
+                              Pago em {formatBrazilDate(payment.paid_at)}
+                              <span className="hidden sm:inline"> às {formatBrazilDate(payment.paid_at, 'HH:mm')}</span>
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 flex-shrink-0">
-                        <span className="text-sm font-semibold text-foreground">
+                      <div className="flex flex-col items-end gap-1.5 flex-shrink-0 sm:flex-row sm:items-center sm:gap-3">
+                        <span className="text-sm font-semibold text-foreground tabular-nums">
                           {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(payment.amount))}
                         </span>
-                        <span className={`${config.className} flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium`}>
+                        <span className={`${config.className} flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium`}>
                           {config.icon}
                           {config.label}
                         </span>
                         {isPaid && (
-                          <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                          <ArrowRight className="hidden h-4 w-4 text-muted-foreground sm:block" />
                         )}
                       </div>
                     </motion.div>
@@ -1155,11 +1157,7 @@ const Checkout = () => {
                 className="p-5 sm:p-6"
               >
                 <div className="flex justify-center mb-6">
-                  <img
-                    src={logo}
-                    alt="Logo"
-                    className="h-10 object-contain brightness-0 invert opacity-90"
-                  />
+                  <BrandLogo className="h-9" />
                 </div>
 
 
@@ -1284,7 +1282,7 @@ const Checkout = () => {
                                 onClick={() => handlePayment('PIX', gateway)}
                                 className="w-full py-3 px-5 rounded-xl flex items-center justify-center gap-2.5 font-bold text-sm text-white border-none cursor-pointer btn-pix disabled:opacity-50 disabled:cursor-not-allowed"
                               >
-                                <img src={pixIcon} alt="Pix" className="w-5 h-5" />
+                                <img src={pixIcon} alt="Pix" className="w-5 h-5 brightness-0 invert" />
                                 {isPartialChoice
                                   ? `Pagar ${fmtBrl(effectiveAmount)} no Pix (${GATEWAY_LABELS[gateway]})`
                                   : `Pix (${GATEWAY_LABELS[gateway]})`}
@@ -1298,7 +1296,7 @@ const Checkout = () => {
                               onClick={() => handlePayment('PIX')}
                               className="w-full py-3 px-5 rounded-xl flex items-center justify-center gap-2.5 font-bold text-base text-white border-none cursor-pointer btn-pix disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              <img src={pixIcon} alt="Pix" className="w-6 h-6" />
+                              <img src={pixIcon} alt="Pix" className="w-6 h-6 brightness-0 invert" />
                               {isPartialChoice ? `Pagar ${fmtBrl(effectiveAmount)} com Pix` : 'Pagar com Pix'}
                             </motion.button>
                           )}
@@ -1320,7 +1318,7 @@ const Checkout = () => {
                               <CreditCard className="w-5 h-5" />
                               {isPartialChoice
                                 ? `Pagar ${fmtBrl(effectiveAmount)} no Cartão (até 4x)`
-                                : 'Pagar com Cartão de Crédito (até 4x)'}
+                                : 'Cartão de Crédito (até 4x)'}
                             </motion.button>
                           )}
                         </>
@@ -1476,7 +1474,7 @@ const Checkout = () => {
 
                     <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <CheckCircle className="h-5 w-5 flex-shrink-0" style={{ color: '#1E4FA3' }} />
+                        <CheckCircle className="h-5 w-5 flex-shrink-0 text-primary" />
                         <p className="text-xs text-foreground/80">
                           A confirmação será automática após o pagamento.
                         </p>
@@ -1687,11 +1685,8 @@ const Checkout = () => {
                         {selectedPaidPayment.payment_method && (
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-sm font-medium text-foreground">Método</span>
-                            <span className="text-sm text-muted-foreground capitalize">
-                              {selectedPaidPayment.payment_method === 'pix' ? 'PIX' : 
-                               selectedPaidPayment.payment_method === 'boleto' ? 'Boleto' : 
-                               selectedPaidPayment.payment_method === 'credit_card' ? 'Cartão de Crédito' : 
-                               selectedPaidPayment.payment_method}
+                            <span className="text-sm text-muted-foreground">
+                              {formatPaymentMethod(selectedPaidPayment.payment_method)}
                             </span>
                           </div>
                         )}

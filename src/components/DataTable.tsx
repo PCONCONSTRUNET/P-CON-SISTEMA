@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import { Inbox } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -34,18 +35,10 @@ function DataTable<T extends { id: string }>({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
     >
-      {/* Subtle glow effect on top */}
-      <div 
-        className="absolute inset-x-0 top-0 h-px"
-        style={{
-          background: 'linear-gradient(90deg, transparent, rgba(30, 79, 163, 0.3), transparent)',
-        }}
-      />
-      
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-border/50 hover:bg-transparent">
+            <TableRow className="border-white/10 hover:bg-transparent">
               {columns.map((column) => (
                 <TableHead 
                   key={column.key}
@@ -62,18 +55,14 @@ function DataTable<T extends { id: string }>({
             {data.map((item, index) => (
               <motion.tr 
                 key={item.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 transition={{ 
                   duration: 0.3, 
-                  delay: index * 0.05,
+                  delay: Math.min(index, 8) * 0.03,
                   ease: 'easeOut'
                 }}
-                whileHover={{ 
-                  backgroundColor: 'rgba(30, 79, 163, 0.08)',
-                  transition: { duration: 0.15 }
-                }}
-                className="border-b border-border/30 cursor-pointer group"
+                className={`border-b border-white/[0.07] transition-colors last:border-0 hover:bg-white/[0.045] group ${onRowClick ? 'cursor-pointer' : ''}`}
                 onClick={() => onRowClick?.(item)}
               >
                 {columns.map((column) => (
@@ -100,8 +89,9 @@ function DataTable<T extends { id: string }>({
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="py-10 text-center text-muted-foreground"
+          className="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground"
         >
+          <Inbox className="h-8 w-8 opacity-50" strokeWidth={1.5} />
           Nenhum dado encontrado
         </motion.div>
       )}

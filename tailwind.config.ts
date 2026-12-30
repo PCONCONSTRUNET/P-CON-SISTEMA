@@ -70,6 +70,17 @@ export default {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      // text-primary / text-destructive usam tons claros, legíveis sobre o fundo azul
+      textColor: {
+        primary: {
+          DEFAULT: "hsl(var(--primary-text))",
+          foreground: "hsl(var(--primary-foreground))",
+        },
+        destructive: {
+          DEFAULT: "hsl(var(--destructive-text))",
+          foreground: "hsl(var(--destructive-foreground))",
+        },
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

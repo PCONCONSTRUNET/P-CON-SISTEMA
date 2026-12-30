@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Building2, Key, Shield, CheckCircle2, AlertTriangle, Loader2, Save, Upload, Eye, EyeOff, Info, Copy, ExternalLink, Power, PowerOff } from 'lucide-react';
+import { Key, Shield, CheckCircle2, AlertTriangle, Loader2, Save, Upload, Eye, EyeOff, Info, Copy, ExternalLink, Power, PowerOff } from 'lucide-react';
 import { p12ToPem } from '@/utils/p12ToPem';
 import DashboardLayout from '@/components/DashboardLayout';
 import { Button } from '@/components/ui/button';
@@ -290,7 +290,7 @@ const EfiSettings = () => {
 
   if (loading) {
     return (
-      <DashboardLayout title="EFI Bank">
+      <DashboardLayout title="EFI Bank" subtitle="Credenciais da API Pix para processar pagamentos">
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
@@ -299,19 +299,8 @@ const EfiSettings = () => {
   }
 
   return (
-    <DashboardLayout title="EFI Bank">
+    <DashboardLayout title="EFI Bank" subtitle="Credenciais da API Pix para processar pagamentos">
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-foreground flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-primary" />
-            Configurações EFI Bank
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Configure as credenciais da API Pix EFI Bank para processar pagamentos
-          </p>
-        </div>
-
         {/* Status Card */}
         <Card className="glass-card border-border/50">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

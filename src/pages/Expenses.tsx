@@ -154,10 +154,10 @@ const Expenses = () => {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="glass-card border border-border/50 p-1 mb-4">
-          <TabsTrigger value="all" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">Todos</TabsTrigger>
-          <TabsTrigger value="fixed" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">Fixos</TabsTrigger>
-          <TabsTrigger value="single" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">Únicos</TabsTrigger>
+        <TabsList className="p-1 mb-4">
+          <TabsTrigger value="all">Todos</TabsTrigger>
+          <TabsTrigger value="fixed">Fixos</TabsTrigger>
+          <TabsTrigger value="single">Únicos</TabsTrigger>
         </TabsList>
 
         <TabsContent value={tab}>

@@ -2,13 +2,13 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, User, ArrowRight } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import BlueBackground from '@/components/BlueBackground';
 import AuthLoadingScreen from '@/components/AuthLoadingScreen';
 import { useAuth } from '@/contexts/AuthContext';
-import logo from '@/assets/logo-pcon-grande.png';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -60,17 +60,12 @@ const Login = () => {
         
         {/* Logo */}
         <motion.div 
-          className="flex justify-center"
+          className="flex justify-center mb-6"
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1, duration: 0.4 }}>
           
-          <img 
-            src={logo} 
-            alt="P-CON" 
-            className="w-full max-w-[15rem] sm:max-w-[18rem] h-auto drop-shadow-[0_12px_36px_hsl(var(--primary)/0.35)] brightness-0 invert opacity-90 -mt-8 -mb-14"
-            style={{ clipPath: 'inset(25% 0 38% 0)' }}
-          />
+          <BrandLogo className="h-16 sm:h-[4.5rem]" />
         </motion.div>
 
         {/* Title */}

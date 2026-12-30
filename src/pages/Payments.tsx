@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, MoreHorizontal, CreditCard, CheckCircle, XCircle, Clock, Trash2, Download, Eye, FileText, Loader2, Check, MessageCircle, Pencil, Wallet, Link2, Filter, Calendar, X } from 'lucide-react';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import WhatsAppSendModal, { WhatsAppSendParams } from '@/components/WhatsAppSendModal';
 import GenerateOpenPaymentLinkDialog, { OpenPaymentLinkTarget } from '@/components/GenerateOpenPaymentLinkDialog';
 import DashboardLayout from '@/components/DashboardLayout';
@@ -437,7 +438,7 @@ const Payments = () => {
                 Ref: {parentPayment.description}
               </span>
             )}
-            <span className="block text-xs text-muted-foreground sm:hidden">{item.payment_method}</span>
+            <span className="block text-xs text-muted-foreground sm:hidden">{formatPaymentMethod(item.payment_method)}</span>
           </div>
         );
       },
@@ -483,7 +484,7 @@ const Payments = () => {
       header: 'Método',
       hideOnMobile: true,
       render: (item: Payment) => (
-        <span className="text-muted-foreground">{item.payment_method || 'N/A'}</span>
+        <span className="text-muted-foreground">{formatPaymentMethod(item.payment_method)}</span>
       ),
     },
     {
@@ -931,7 +932,7 @@ const Payments = () => {
 
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-muted-foreground">Método</label>
-                  <p className="text-sm font-medium text-foreground">{selectedPayment.payment_method || 'N/A'}</p>
+                  <p className="text-sm font-medium text-foreground">{formatPaymentMethod(selectedPayment.payment_method)}</p>
                 </div>
                 
                 <div className="space-y-1 flex flex-col items-start">
@@ -995,7 +996,7 @@ const Payments = () => {
                               {cp.description || 'Pagamento parcial'}
                             </p>
                             <p className="text-muted-foreground">
-                              {formatBrazilDateTime(cp.paid_at || cp.created_at)} · {cp.payment_method || 'PIX'}
+                              {formatBrazilDateTime(cp.paid_at || cp.created_at)} · {formatPaymentMethod(cp.payment_method, 'PIX')}
                             </p>
                           </div>
                           <span className="font-semibold text-success shrink-0">

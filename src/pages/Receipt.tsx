@@ -1,3 +1,4 @@
+import BrandLogo from '@/components/BrandLogo';
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Gift, User, Calendar, DollarSign, CheckCircle, Clock, FileText } from "lucide-react";
+
+const formatCurrency = (value?: number | null) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0));
 
 const Receipt = () => {
   const { id } = useParams<{ id: string }>();
@@ -78,11 +82,7 @@ const Receipt = () => {
     return (
       <Card className="max-w-lg mx-4 bg-card/95 backdrop-blur-sm border-primary/20 shadow-2xl">
         <CardHeader className="text-center border-b border-border/50 pb-6">
-          <img 
-            src="/images/logo-pcon-white.png" 
-            alt="P-CON" 
-            className="h-12 mx-auto mb-4"
-          />
+          <BrandLogo className="h-11 mx-auto mb-4" />
           <CardTitle className="text-2xl">Comprovante de Cupom</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">P-CON CONSTRUNET</p>
         </CardHeader>
@@ -101,7 +101,7 @@ const Receipt = () => {
               <div>
                 <p className="text-sm text-muted-foreground">Valor Inicial</p>
                 <p className="font-semibold text-lg">
-                  R$ {data.initial_amount?.toFixed(2) || "0.00"}
+                  {formatCurrency(data.initial_amount)}
                 </p>
               </div>
             </div>
@@ -110,7 +110,7 @@ const Receipt = () => {
               <div>
                 <p className="text-sm text-muted-foreground">Saldo Atual</p>
                 <p className="font-semibold text-lg">
-                  R$ {data.current_balance?.toFixed(2) || "0.00"}
+                  {formatCurrency(data.current_balance)}
                 </p>
               </div>
             </div>
@@ -155,11 +155,7 @@ const Receipt = () => {
     return (
       <Card className="max-w-lg mx-4 bg-card/95 backdrop-blur-sm border-primary/20 shadow-2xl">
         <CardHeader className="text-center border-b border-border/50 pb-6">
-          <img 
-            src="/images/logo-pcon-white.png" 
-            alt="P-CON" 
-            className="h-12 mx-auto mb-4"
-          />
+          <BrandLogo className="h-11 mx-auto mb-4" />
           <CardTitle className="text-2xl">Comprovante de Recompensa</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">Programa de Indicações P-CON</p>
         </CardHeader>
@@ -177,7 +173,7 @@ const Receipt = () => {
             <div>
               <p className="text-sm text-muted-foreground">Valor da Recompensa</p>
               <p className="font-bold text-2xl text-green-500">
-                R$ {data.amount?.toFixed(2) || "0.00"}
+                {formatCurrency(data.amount)}
               </p>
             </div>
           </div>
@@ -219,11 +215,7 @@ const Receipt = () => {
     return (
       <Card className="max-w-lg mx-4 bg-card/95 backdrop-blur-sm border-primary/20 shadow-2xl">
         <CardHeader className="text-center border-b border-border/50 pb-6">
-          <img 
-            src="/images/logo-pcon-white.png" 
-            alt="P-CON" 
-            className="h-12 mx-auto mb-4"
-          />
+          <BrandLogo className="h-11 mx-auto mb-4" />
           <CardTitle className="text-2xl">Comprovante de Indicação</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">Programa de Indicações P-CON</p>
         </CardHeader>
@@ -250,7 +242,7 @@ const Receipt = () => {
               <div>
                 <p className="text-sm text-muted-foreground">Valor da Recompensa</p>
                 <p className="font-bold text-2xl text-green-500">
-                  R$ {data.amount?.toFixed(2) || "0.00"}
+                  {formatCurrency(data.amount)}
                 </p>
               </div>
             </div>

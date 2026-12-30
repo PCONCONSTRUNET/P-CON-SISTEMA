@@ -13,7 +13,6 @@ import {
   Banknote,
   ArrowUpRight,
   ArrowDownRight,
-  Percent,
   CreditCard,
   Package,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ import { ptBR } from 'date-fns/locale';
 import { format } from 'date-fns';
 
 
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import DashboardLayout from '@/components/DashboardLayout';
 import MetricCard from '@/components/MetricCard';
 import DataTable from '@/components/DataTable';
@@ -279,7 +279,7 @@ const Dashboard = () => {
       header: 'Método',
       hideOnMobile: true,
       render: (item: any) => (
-        <span className="text-muted-foreground">{item.payment_method || '-'}</span>
+        <span className="text-muted-foreground">{formatPaymentMethod(item.payment_method)}</span>
       ),
     },
     {
@@ -345,47 +345,40 @@ const Dashboard = () => {
       {/* Primary Metrics Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 mb-6 lg:mb-8">
         <MetricCard
+          loading={isLoading}
           title="Prejuízo do Mês"
-          value={isLoading ? '...' : formatCurrency(metrics.totalLost)}
+          value={formatCurrency(metrics.totalLost)}
           icon={TrendingDown}
           variant="danger"
         />
-        {/* Revenue card with MoM growth */}
-        <div className="glass-card p-4 sm:p-5">
-          <div className="flex items-start justify-between mb-3">
-            <div className="p-2.5 rounded-xl bg-primary/15">
-              <DollarSign className="w-5 h-5 text-primary" />
-            </div>
-            {!isLoading && metrics.momGrowth !== null && (
-              <div className={`flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${
-                metrics.momGrowth >= 0 ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
-              }`}>
-                {metrics.momGrowth >= 0
-                  ? <ArrowUpRight className="w-3 h-3" />
-                  : <ArrowDownRight className="w-3 h-3" />}
-                {Math.abs(metrics.momGrowth).toFixed(1)}%
-              </div>
-            )}
-          </div>
-          <p className="text-xl sm:text-2xl font-bold font-heading text-foreground">
-            {isLoading ? '...' : formatCurrency(metrics.monthlyRevenue)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Receita do Mês</p>
-          {!isLoading && metrics.momGrowth !== null && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              vs {formatCurrency(metrics.prevMonthRevenue)} mês anterior
-            </p>
-          )}
-        </div>
         <MetricCard
+          loading={isLoading}
+          title="Receita do Mês"
+          value={formatCurrency(metrics.monthlyRevenue)}
+          icon={DollarSign}
+          badge={metrics.momGrowth !== null && (
+            <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold ${
+              metrics.momGrowth >= 0 ? 'bg-success/15 text-success' : 'bg-destructive/20 text-destructive'
+            }`}>
+              {metrics.momGrowth >= 0
+                ? <ArrowUpRight className="w-3 h-3" />
+                : <ArrowDownRight className="w-3 h-3" />}
+              {Math.abs(metrics.momGrowth).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+            </span>
+          )}
+          hint={metrics.momGrowth !== null && `${formatCurrency(metrics.prevMonthRevenue)} no mês anterior`}
+        />
+        <MetricCard
+          loading={isLoading}
           title="Renovadas"
-          value={isLoading ? '...' : metrics.activeSubscriptions}
+          value={metrics.activeSubscriptions}
           icon={CheckCircle}
           variant="success"
         />
         <MetricCard
+          loading={isLoading}
           title="Falhas"
-          value={isLoading ? '...' : metrics.failedPayments}
+          value={metrics.failedPayments}
           icon={AlertTriangle}
           variant="danger"
         />
@@ -394,25 +387,29 @@ const Dashboard = () => {
       {/* Secondary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 mb-6 lg:mb-8">
         <MetricCard
+          loading={isLoading}
           title="Total Clientes"
-          value={isLoading ? '...' : metrics.totalClients}
+          value={metrics.totalClients}
           icon={Users}
         />
         <MetricCard
+          loading={isLoading}
           title="Inativos"
-          value={isLoading ? '...' : metrics.inactiveClients}
+          value={metrics.inactiveClients}
           icon={XCircle}
           variant="warning"
         />
         <MetricCard
+          loading={isLoading}
           title="Vencidas"
-          value={isLoading ? '...' : metrics.totalOverdue}
+          value={metrics.totalOverdue}
           icon={Calendar}
           variant="danger"
         />
         <MetricCard
+          loading={isLoading}
           title="Pendentes"
-          value={isLoading ? '...' : metrics.pendingPayments}
+          value={metrics.pendingPayments}
           icon={TrendingUp}
           variant="warning"
         />
@@ -421,14 +418,16 @@ const Dashboard = () => {
       {/* Financial Split Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6 mb-6 lg:mb-8">
         <MetricCard
+          loading={isLoading}
           title="De Assinaturas"
-          value={isLoading ? '...' : formatCurrency(metrics.revenueSubscriptions)}
+          value={formatCurrency(metrics.revenueSubscriptions)}
           icon={CreditCard}
           variant="default"
         />
         <MetricCard
+          loading={isLoading}
           title="Cobranças Únicas"
-          value={isLoading ? '...' : formatCurrency(metrics.revenueSinglePayments)}
+          value={formatCurrency(metrics.revenueSinglePayments)}
           icon={Package}
           variant="success"
         />
@@ -443,26 +442,20 @@ const Dashboard = () => {
               : plCfg.fixed
             : null;
           return (
-            <div className="glass-card p-4 sm:p-5">
-              <div className="flex items-start justify-between mb-3">
-                <div className="p-2.5 rounded-xl bg-amber-500/15">
-                  <Banknote className="w-5 h-5 text-amber-400" />
-                </div>
-                {plCfg?.mode === 'percent' && (
-                  <div className="flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-500/15 text-amber-400">
-                    <Percent className="w-3 h-3" />
-                    {plCfg.percent}%
-                  </div>
-                )}
-              </div>
-              <p className="text-xl sm:text-2xl font-bold font-heading text-foreground">
-                {isLoading ? '...' : plValue !== null ? formatCurrency(plValue) : '—'}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">Pro Labore do Mês</p>
-              {!plCfg && !isLoading && (
-                <p className="text-xs text-amber-400/80 mt-0.5">Configure em Financeiro</p>
+            <MetricCard
+              loading={isLoading}
+              title="Pro Labore do Mês"
+              value={plValue !== null ? formatCurrency(plValue) : '—'}
+              icon={Banknote}
+              variant="warning"
+              className="col-span-2 lg:col-span-1"
+              badge={plCfg?.mode === 'percent' && (
+                <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
+                  {plCfg.percent}%
+                </span>
               )}
-            </div>
+              hint={!plCfg && 'Configure em Financeiro'}
+            />
           );
         })()}
       </div>

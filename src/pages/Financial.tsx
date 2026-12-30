@@ -47,6 +47,7 @@ import {
   startOfHour, endOfHour, subDays, subWeeks,
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { formatPaymentMethod } from '@/utils/paymentMethod';
 import DashboardLayout from '@/components/DashboardLayout';
 import { useGlobalData } from '@/contexts/GlobalDataContext';
 import { useExpenses } from '@/hooks/useExpenses';
@@ -65,7 +66,7 @@ import { Label } from '@/components/ui/label';
 
 
 const CHART_COLORS = {
-  primary: 'hsl(216, 68%, 45%)',
+  primary: 'hsl(211, 92%, 64%)',
   primaryLight: 'hsl(216, 68%, 55%)',
   success: '#22c55e',
   successLight: '#4ade80',
@@ -294,9 +295,7 @@ const TransacoesTab = ({
                     {p.payment_method && (
                       <span className="flex items-center gap-1">
                         <Tag className="w-3 h-3" />
-                        {p.payment_method.toUpperCase() === 'PIX' ? 'PIX'
-                          : p.payment_method.toUpperCase() === 'CREDIT_CARD' ? 'Cartão de Crédito'
-                          : p.payment_method}
+                        {formatPaymentMethod(p.payment_method)}
                       </span>
                     )}
                     {p.status === 'paid' && p.paid_at && (
@@ -887,7 +886,7 @@ const Financial = () => {
             </Popover>
           </div>
         )}
-        <span className="text-xs text-muted-foreground capitalize">{periodLabel}</span>
+        <span className="text-xs text-muted-foreground first-letter:uppercase inline-block">{periodLabel}</span>
         <div className="flex items-center gap-2 ml-auto">
           <Button variant="outline" size="sm" onClick={exportToSpreadsheet} className="glass-card border-border/50 gap-2">
             <FileSpreadsheet className="w-4 h-4" />
@@ -959,23 +958,23 @@ const Financial = () => {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-        <TabsList className="glass-card border border-border/50 p-1 flex-wrap h-auto gap-1">
-          <TabsTrigger value="overview" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+        <TabsList className="p-1 flex-wrap h-auto gap-1">
+          <TabsTrigger value="overview">
             Visão Geral
           </TabsTrigger>
-          <TabsTrigger value="revenue" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+          <TabsTrigger value="revenue">
             Receitas
           </TabsTrigger>
-          <TabsTrigger value="plans" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+          <TabsTrigger value="plans">
             Planos
           </TabsTrigger>
-          <TabsTrigger value="types" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+          <TabsTrigger value="types">
             Tipos
           </TabsTrigger>
-          <TabsTrigger value="methods" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+          <TabsTrigger value="methods">
             Métodos
           </TabsTrigger>
-          <TabsTrigger value="transacoes" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary gap-1.5">
+          <TabsTrigger value="transacoes" className="gap-1.5">
             <List className="w-4 h-4" />
             Transações
           </TabsTrigger>
@@ -1004,13 +1003,13 @@ const Financial = () => {
                       <stop offset="95%" stopColor={CHART_COLORS.danger} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                  <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                   <XAxis dataKey="month" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickLine={false} axisLine={false} />
                   <YAxis tickFormatter={formatCurrencyShort} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickLine={false} axisLine={false} width={70} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Area type="monotone" dataKey="receita" name="Receita" stroke={CHART_COLORS.success} fill={`url(#${GRADIENT_ID.revenue})`} strokeWidth={2.5} dot={{ r: 4, fill: CHART_COLORS.success }} activeDot={{ r: 6 }} />
-                  <Area type="monotone" dataKey="prejuizo" name="Prejuízo" stroke={CHART_COLORS.danger} fill={`url(#${GRADIENT_ID.expense})`} strokeWidth={2} dot={{ r: 3, fill: CHART_COLORS.danger }} />
-                  <Line type="monotone" dataKey="pendente" name="Pendente" stroke={CHART_COLORS.warning} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3, fill: CHART_COLORS.warning }} />
+                  <Area type="monotone" dataKey="receita" name="Receita" stroke={CHART_COLORS.success} fill={`url(#${GRADIENT_ID.revenue})`} strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} />
+                  <Area type="monotone" dataKey="prejuizo" name="Prejuízo" stroke={CHART_COLORS.danger} fill={`url(#${GRADIENT_ID.expense})`} strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
+                  <Line type="monotone" dataKey="pendente" name="Pendente" stroke={CHART_COLORS.warning} strokeWidth={2} strokeDasharray="5 5" dot={false} activeDot={{ r: 5 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -1037,7 +1036,7 @@ const Financial = () => {
                       <stop offset="100%" stopColor={CHART_COLORS.danger} stopOpacity={0.5} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.2} />
+                  <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                   <XAxis 
                     dataKey="month" 
                     tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} 
@@ -1058,7 +1057,7 @@ const Financial = () => {
                   <Bar dataKey="receita" name="Receita" fill="url(#barRevenue)" radius={[6, 6, 0, 0]} maxBarSize={28} />
                   <Bar dataKey="pendente" name="Pendente" fill="url(#barPending)" radius={[6, 6, 0, 0]} maxBarSize={28} />
                   <Bar dataKey="prejuizo" name="Prejuízo" fill="url(#barLoss)" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                  <Line type="monotone" dataKey="gastos" name="Gastos" stroke={CHART_COLORS.purple} strokeWidth={2.5} dot={{ r: 3, fill: CHART_COLORS.purple }} />
+                  <Line type="monotone" dataKey="gastos" name="Gastos" stroke={CHART_COLORS.purple} strokeWidth={2.5} dot={false} activeDot={{ r: 5 }} />
                   <Line type="monotone" dataKey="receita" name="Tendência" stroke={CHART_COLORS.successLight} strokeWidth={2} dot={false} strokeDasharray="4 4" legendType="none" />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -1099,7 +1098,7 @@ const Financial = () => {
                       <stop offset="95%" stopColor={CHART_COLORS.primary} stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                  <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                   <XAxis dataKey="month" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickLine={false} axisLine={false} />
                   <YAxis tickFormatter={formatCurrencyShort} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickLine={false} axisLine={false} width={70} />
                   <Tooltip content={<ChartTooltip />} />
@@ -1116,7 +1115,7 @@ const Financial = () => {
             <div className="h-[280px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                  <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                   <XAxis dataKey="month" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickLine={false} axisLine={false} />
                   <YAxis tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickLine={false} axisLine={false} />
                   <Tooltip />
@@ -1239,7 +1238,7 @@ const Financial = () => {
             <div className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyTypeData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                  <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                   <XAxis dataKey="month" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickLine={false} axisLine={false} />
                   <YAxis tickFormatter={formatCurrencyShort} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickLine={false} axisLine={false} width={70} />
                   <Tooltip content={<ChartTooltip />} />
@@ -1578,7 +1577,7 @@ const Financial = () => {
                             <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.3} />
+                        <CartesianGrid vertical={false} stroke="hsl(212 80% 85% / 0.1)" />
                         <XAxis dataKey="month" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} tickLine={false} axisLine={false} />
                         <YAxis tickFormatter={formatCurrencyShort} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} tickLine={false} axisLine={false} width={70} />
                         <Tooltip content={<ChartTooltip />} />

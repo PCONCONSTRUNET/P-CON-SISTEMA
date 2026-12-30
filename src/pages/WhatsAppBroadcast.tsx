@@ -488,7 +488,7 @@ const WhatsAppBroadcast = () => {
                          <div className="space-y-3">
                             <div className="relative">
                                <input type="file" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                               <Button variant="outline" className="w-full gap-2 bg-background" disabled={isUploading}>
+                               <Button variant="outline" className="w-full gap-2" disabled={isUploading}>
                                   {isUploading ? <Loader2 className="animate-spin w-4 h-4" /> : <ImageIcon className="w-4 h-4" />}
                                   {fileName ? fileName : 'Escolher arquivo do computador'}
                                </Button>
@@ -567,7 +567,7 @@ const WhatsAppBroadcast = () => {
                      </div>
 
                      <div className="grid grid-cols-3 gap-2">
-                        <div className="bg-background/80 p-3 rounded-xl border border-border/50 text-center">
+                        <div className="bg-white/[0.06] p-3 rounded-xl border border-border/50 text-center">
                            <p className="text-[10px] text-muted-foreground uppercase">Fila</p>
                            <p className="text-xl font-bold">{contacts.length}</p>
                         </div>

@@ -87,9 +87,11 @@ const ExpensesChart = ({ expenses }: ExpensesChartProps) => {
               data={categoryData}
               cx="50%"
               cy="45%"
-              innerRadius={50}
-              outerRadius={80}
-              paddingAngle={2}
+              innerRadius={60}
+              outerRadius={84}
+              paddingAngle={3}
+              cornerRadius={4}
+              stroke="none"
               dataKey="value"
             >
               {categoryData.map((entry, index) => (

@@ -22,12 +22,12 @@ import {
   Link2,
   StickyNote,
 } from 'lucide-react';
-import { startTransition, MouseEvent } from 'react';
+import { startTransition, useEffect, useRef, MouseEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminNotifications } from '@/hooks/useAdminNotifications';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import logo from '@/assets/logo-pcon-grande.png';
+import BrandLogo from '@/components/BrandLogo';
 import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { preloadAdminRoute } from '@/routes/adminRoutes';
 
@@ -62,6 +62,12 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { unreadCount } = useAdminNotifications();
+  const navRef = useRef<HTMLElement>(null);
+
+  // Mantém o item da página atual visível no menu
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -97,28 +103,30 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       
       {/* Sidebar */}
       <aside className={cn(
-        "fixed left-0 top-0 h-screen w-64 glass-card border-r border-border/50 z-50 transition-transform duration-300 ease-in-out",
+        "fixed left-0 top-0 h-[100dvh] w-64 border-r border-white/10 bg-[#061d3d] lg:bg-[#04152c]/55 z-50 transition-transform duration-300 ease-in-out",
         "lg:translate-x-0",
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="p-4 lg:p-6 border-b border-border/50 flex items-center justify-between">
-            <img src={logo} alt="P-CON" className="h-12 lg:h-14 w-auto brightness-0 invert opacity-90" />
+          <div className="px-5 py-5 lg:px-6 border-b border-white/10 flex items-center justify-between">
+            <BrandLogo className="h-9" />
             <button 
               onClick={onClose}
-              className="lg:hidden p-2 rounded-lg hover:bg-secondary/50 transition-colors"
+              className="lg:hidden p-2 rounded-lg hover:bg-white/10 transition-colors"
+              aria-label="Fechar menu"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 p-3 lg:p-4 space-y-1 overflow-y-auto">
+          <nav ref={navRef} className="flex-1 scroll-py-8 p-3 space-y-0.5 overflow-y-auto [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] pb-7">
             {navItems.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.path === '/whatsapp'}
                 onMouseEnter={() => preloadAdminRoute(item.path)}
                 onFocus={() => preloadAdminRoute(item.path)}
                 onClick={handleSmoothNavigate(item.path)}
@@ -144,7 +152,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
               <Bell className="w-5 h-5" />
               <span className="font-medium">Notificações</span>
               {unreadCount > 0 && (
-                <span className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[20px] h-5 px-1.5 flex items-center justify-center bg-destructive text-destructive-foreground text-xs font-bold rounded-full animate-pulse">
+                <span className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[20px] h-5 px-1.5 flex items-center justify-center bg-destructive text-destructive-foreground text-xs font-bold rounded-full">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -152,7 +160,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
           </nav>
 
           {/* Footer */}
-          <div className="p-3 lg:p-4 border-t border-border/50">
+          <div className="p-3 border-t border-white/10">
             <button 
               className="nav-item w-full text-destructive hover:bg-destructive/10"
               onClick={handleLogout}
@@ -172,20 +180,22 @@ export const MobileHeader = ({ onMenuClick }: { onMenuClick: () => void }) => {
   const { unreadCount } = useAdminNotifications();
   
   return (
-    <header className="fixed top-0 left-0 right-0 h-14 glass-card border-b border-border/50 z-30 lg:hidden flex items-center justify-between px-4">
+    <header className="fixed top-0 left-0 right-0 h-14 bg-[#04172f]/85 backdrop-blur-md border-b border-white/10 z-30 lg:hidden flex items-center justify-between px-4">
       <div className="flex items-center">
         <button 
           onClick={onMenuClick}
-          className="p-2 rounded-lg hover:bg-secondary/50 transition-colors"
+          className="p-2 -ml-2 rounded-lg hover:bg-white/10 transition-colors"
+          aria-label="Abrir menu"
         >
           <Menu className="w-6 h-6" />
         </button>
-        <img src={logo} alt="P-CON" className="h-8 w-auto ml-3 brightness-0 invert opacity-90" />
+        <BrandLogo className="h-6 ml-3" />
       </div>
       
       {unreadCount > 0 && (
         <NavLink 
           to="/notifications" 
+          aria-label={`${unreadCount} notificações não lidas`}
           className="relative p-2 rounded-lg hover:bg-secondary/50 transition-colors"
         >
           <Bell className="w-5 h-5" />

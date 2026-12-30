@@ -17,6 +17,7 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -393,11 +394,7 @@ const SubscriptionCheckoutPublic = () => {
         {/* Slim Header / Navbar */}
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#06142e]/80 backdrop-blur-xl">
           <div className="container mx-auto max-w-lg px-4 py-2 flex items-center justify-between gap-3">
-            <img
-              src="/images/logo-pcon-white.png"
-              alt="P-CON CONSTRUNET"
-              className="h-7 sm:h-8 w-auto object-contain"
-            />
+            <BrandLogo className="h-6 sm:h-7" />
             <Badge
               className={`border px-2.5 py-0.5 text-[11px] font-medium flex items-center gap-1.5 ${
                 isPaid
