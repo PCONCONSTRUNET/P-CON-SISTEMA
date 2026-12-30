@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import BlueBackground from '@/components/BlueBackground';
+import AuthLoadingScreen from '@/components/AuthLoadingScreen';
 import { useAuth } from '@/contexts/AuthContext';
 import logo from '@/assets/logo-pcon-grande.png';
 
@@ -23,7 +24,7 @@ const Login = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  if (isAuthenticated || authLoading) return null;
+  if (isAuthenticated || authLoading) return <AuthLoadingScreen />;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

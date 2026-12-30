@@ -4,6 +4,24 @@
  * Objetivo: "Sempre validar dados vindos do localStorage antes de usar"
  */
 
+
+// Último usuário confirmado como admin neste navegador. Serve só para abrir o painel
+// sem esperar o banco: os dados continuam protegidos pelo RLS (public.is_admin()).
+export const KNOWN_ADMIN_KEY = 'pcon_admin_uid';
+
+// Sessões do portal do cliente (ClientAuthContext) e chave acima
+const AUTH_KEYS = [KNOWN_ADMIN_KEY, 'client_session_token', 'client_data'];
+
+// Sessão do Supabase Auth: sb-<projeto>-auth-token (mesma regra no index.html)
+const isAuthKey = (key: string) => AUTH_KEYS.includes(key) || /^sb-.+-auth-token$/.test(key);
+
+/** Limpa o localStorage sem deslogar ninguém (admin ou cliente). */
+export const clearLocalStorageKeepingAuth = () => {
+  Object.keys(localStorage)
+    .filter((key) => !isAuthKey(key))
+    .forEach((key) => localStorage.removeItem(key));
+};
+
 export const safeStorage = {
   /**
    * Obtém um item do localStorage com validação profunda.

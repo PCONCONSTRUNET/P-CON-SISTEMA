@@ -1,4 +1,5 @@
 import { APP_VERSION } from "../version";
+import { clearLocalStorageKeepingAuth } from "./storage";
 
 /**
  * Sistema de Controle de Versão do Aplicativo.
@@ -12,7 +13,8 @@ const isOneSignalWorker = (reg: ServiceWorkerRegistration): boolean => {
   return urls.some((u) => Boolean(u && u.toLowerCase().includes('onesignal')));
 };
 
-export const initVersionControl = async () => {
+/** Retorna true quando a página vai recarregar (o app não deve ser renderizado). */
+export const initVersionControl = async (): Promise<boolean> => {
   try {
     const savedVersion = localStorage.getItem(VERSION_KEY);
 
@@ -34,12 +36,6 @@ export const initVersionControl = async () => {
         `;
       }
 
-      // Salvar TODOS os dados críticos antes da limpeza
-      const keysToPreserve: Record<string, string | null> = {
-        'pcon_auth': localStorage.getItem('pcon_auth'),
-        'pcon_client_auth': localStorage.getItem('pcon_client_auth'),
-      };
-
       // Limpeza completa de cache e service workers (preservando OneSignal)
       if ("caches" in window) {
         try {
@@ -59,16 +55,9 @@ export const initVersionControl = async () => {
         } catch (e) { console.error("Erro SW:", e); }
       }
 
-      // Limpar localStorage (sem sessionStorage para preservar flags de reload)
-      localStorage.clear();
-
-      // Restaurar dados críticos + salvar nova versão
+      // Limpar localStorage mantendo o login (sem sessionStorage para preservar flags de reload)
+      clearLocalStorageKeepingAuth();
       localStorage.setItem(VERSION_KEY, APP_VERSION);
-      for (const [key, value] of Object.entries(keysToPreserve)) {
-        if (value !== null) {
-          localStorage.setItem(key, value);
-        }
-      }
 
       console.log("[VersionControl] Limpeza concluída. Forçando recarregamento seguro.");
 
@@ -78,11 +67,13 @@ export const initVersionControl = async () => {
         url.searchParams.set("updated", "true");
         window.location.href = url.toString();
       }, 1000);
+      return true;
     }
   } catch (error) {
     console.error("[VersionControl] Erro crítico:", error);
     try { localStorage.setItem(VERSION_KEY, APP_VERSION); } catch (e) {}
   }
+  return false;
 };
 
 

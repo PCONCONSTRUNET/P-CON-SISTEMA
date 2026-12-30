@@ -27,7 +27,12 @@
             console.error('Falha crítica de inicialização. Executando limpeza de emergência...');
             if (!sessionStorage.getItem('emergency_reload')) {
               sessionStorage.setItem('emergency_reload', 'true');
-              localStorage.clear();
+              // Mantém o login (mesma regra de src/utils/storage.ts)
+              Object.keys(localStorage).forEach(function(key) {
+                if (!/^(sb-.+-auth-token|pcon_admin_uid|client_session_token|client_data)$/.test(key)) {
+                  localStorage.removeItem(key);
+                }
+              });
               window.location.reload();
             }
           }

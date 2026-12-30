@@ -12,7 +12,7 @@ const initApp = async () => {
         setupErrorProtection();
         
         // 2. Aguarda verificação de versão (Pode forçar um reload se houver atualização)
-        await initVersionControl();
+        if (await initVersionControl()) return;
         
         // 3. Renderiza o aplicativo
         createRoot(document.getElementById("root")!).render(
